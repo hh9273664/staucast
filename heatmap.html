@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staucast – wo Hamburg Zeit verliert</title>
+<meta name="description" content="Staucast: Busse, Bahnen und Stau in Hamburg, live und bei jedem Wetter. Live-Karte und Heatmap, wo Hamburg Zeit verliert.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="vendor/fonts/archivo.css">
+<style>
+/* VOICE: Auswertung, ruhig und belastbar – wo verliert Hamburg Zeit, und was macht Regen?
+   IDEA: Lagekarte einer Verkehrsleitzentrale mit Auswertungsbogen daneben.
+   PICTURE: Karte mit eingefärbten Abschnitten; Rad-Tageskurve trocken gegen nass.
+   COLOUR and TYPE: Nachtgrund, Hitze-Skala Gelb→Rot→Dunkelrot, Regen-Blau als Gegenpol; Archivo.
+   LAYOUT: Karte randlos, Bogen links schwebend (Handy: unten). */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#e9edf2);--mute:light-dark(#5b6470,#98a2ae);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(rgba(255,255,255,.96),rgba(18,22,28,.95));--red:#e4002b;--accent:#9b1520;--rain:#2f7fd8;--dry:#f39200;--snow:#7fc8e8;--hot:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#0e1116}
+.panel{position:fixed;z-index:500;top:14px;left:14px;width:380px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+h1{font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 4px;border-top:5px solid var(--accent);padding-top:10px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.sub a{color:inherit}
+.tabs,.seg{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.tabs button,.seg button{flex:1 1 auto;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.lab{font-size:12px;color:var(--mute);margin:10px 0 0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font:800 24px/1.1 Archivo;font-stretch:112%;white-space:nowrap}
+.kpi span{font-size:12px;color:var(--mute)}
+.kpi b.pair{font-size:20px;white-space:normal}.kpi b.pair em{font-style:normal;white-space:nowrap}
+.find{font-size:15px;margin:10px 0;padding:10px 12px;border-left:4px solid var(--rain);background:light-dark(#f2f6fb,#141b25);border-radius:0 8px 8px 0}
+.warn{font-size:13px;color:var(--mute);margin:8px 0}
+.scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin:8px 0}
+.scale i{flex:1;height:8px;border-radius:4px}
+ol.top{margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+ol.top li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);cursor:pointer}
+ol.top li:hover{background:light-dark(#f4f5f7,#161b22)}
+ol.top .v{margin-left:auto;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol.top .ln{color:var(--mute);font-size:12px;white-space:nowrap}
+.fig{position:relative;height:200px;margin:6px 0}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tiles{filter:saturate(.3) brightness(.95)}.tiles.dark{filter:invert(1) hue-rotate(180deg) brightness(.75) saturate(.25)}
+.leaflet-popup-content{font:14px/1.4 Archivo,system-ui}
+[hidden]{display:none!important}
+.lb{display:inline-block;min-width:30px;padding:1px 6px;border-radius:9px;color:#fff;font:700 12px/1.4 Archivo,system-ui;text-align:center;margin-right:8px}
+ol.top li.sel{background:light-dark(#eef2f7,#1b2330)}
+ol.top li.sep{cursor:default;color:var(--mute);font-size:12px;border-top:none;padding-top:12px}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}
+.src summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
+.kpi b svg{width:18px;height:18px;vertical-align:-1px;margin-right:6px}
+.dots{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:-2px 0 8px}.dots span{display:inline-flex;align-items:center;gap:5px}
+.live{display:flex;align-items:center;gap:10px;min-height:40px;font-weight:600;cursor:pointer}
+.live input{width:18px;height:18px;accent-color:var(--accent);margin:0;flex:none}
+#liveN{margin-left:auto;font-weight:400;color:var(--mute);font-size:13px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;margin:0 0 6px}
+.chips button{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-height:30px;padding:0 8px 0 4px;border-radius:15px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 12px Archivo,system-ui;cursor:pointer}
+.chips button[aria-pressed=false]{opacity:.4;text-decoration:line-through}.chips button b{font-weight:400;color:var(--mute)}.chips svg{width:22px}
+.chips .all{padding:0 10px;color:var(--mute)}
+@media(max-width:600px){.panel{top:auto;bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:14px 14px 0 0;max-height:55%}}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Karte Hamburg"></div>
+<aside class="panel">
+ <nav class="pnav" aria-label="Seiten"><a href="index.html">Live-Karte</a><a href="heatmap.html" aria-current="page">Heatmap</a><a href="route.html">Route</a></nav>
+ <h1>Wo Hamburg Zeit verliert</h1>
+ <p class="sub" id="meta">Lade Auswertung …</p>
+ <div class="tabs" id="tabs" role="group" aria-label="Ansicht">
+  <button data-v="bus" aria-pressed="true">Bus-Zeitverlust</button><button data-v="stau" aria-pressed="false">Stau-Häufigkeit</button><button data-v="rad" aria-pressed="false">Rad &amp; Regen</button><button data-v="unf" aria-pressed="false">Rad-Unfälle</button><button data-v="kfz" aria-pressed="false">Autoverkehr</button><button data-v="park" aria-pressed="false">Parken</button><button data-v="punct" aria-pressed="false">Pünktlichkeit</button>
+ </div>
+ <label class="live"><input type="checkbox" id="liveOn" checked> Live-Busse und -Bahnen darüber <span id="liveN"></span></label>
+ <div class="chips" id="chips"></div>
+ <label class="live"><input type="checkbox" id="rwOn"> Baustellen darüber <span id="rwN" style="margin-left:auto;font-weight:400;color:var(--mute);font-size:13px"></span></label>
+ <div id="filters">
+  <p class="lab">Wetter</p>
+  <div class="seg" data-f="wx"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee, Glätte</button><button data-v="hitze" aria-pressed="false">Hitze</button><button data-v="diff" aria-pressed="false">Regen minus trocken</button></div>
+  <p class="lab">Tageszeit</p>
+  <div class="seg" data-f="tb"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="frueh" aria-pressed="false">6–9</button><button data-v="tag" aria-pressed="false">9–15</button><button data-v="abend" aria-pressed="false">15–19</button><button data-v="nacht" aria-pressed="false">Nacht</button></div>
+  <p class="lab">Tage</p>
+  <div class="seg" data-f="dt"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="werktag" aria-pressed="false">Werktage</button><button data-v="ferien" aria-pressed="false">Ferien</button><button data-v="wochenende" aria-pressed="false">Wochenende, Feiertag</button></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="scale" id="scale"></div>
+  <p class="warn" id="warn"></p>
+  <p class="lab" id="topLab">Größter Zeitverlust (Halt zu Halt)</p>
+  <ol class="top" id="top"></ol>
+ </div>
+ <div id="rad" hidden>
+  <div class="find" id="radFind"></div>
+  <p class="lab">Radfahrer pro Stunde, Werktage, Mittel</p>
+  <div class="legend" id="radLegend"></div>
+  <div class="fig"><svg id="radChart" role="img" aria-label="Radfahrer pro Stunde bei trockenem Wetter, Regen, Schnee und Hitze"></svg></div>
+  <p class="lab">Radfahrer pro Tag an den Zählstellen</p>
+  <div class="find" id="dtvFind" style="border-color:#2ea836">Lade Zählstellen (dauert ein paar Sekunden) …</div>
+  <div class="scale" id="dtvScale"></div>
+  <ol class="top" id="dtvTop"></ol>
+  <p class="lab">Radfahrer pro Stunde nach Temperatur (trocken, werktags 7–19 Uhr)</p>
+  <div id="tempBars"></div>
+  <p class="warn" id="radNote"></p>
+ </div>
+ <div id="kfz" hidden>
+  <div class="find" id="kfzFind" style="border-color:#e4002b">Lade Zählstellen (dauert ein paar Sekunden) …</div>
+  <div class="scale" id="kfzScale"></div>
+  <p class="lab">Meiste Autos pro Tag</p>
+  <ol class="top" id="kfzTop"></ol>
+  <p class="warn">Durchschnittliche Kfz pro Tag (Montag bis Sonntag) im Jahresmittel, gemessen mit Induktionsschleifen, Infrarot oder von Hand. Kreisgröße = Kfz pro Tag, Farbe = Veränderung seit dem ersten Messjahr der Stelle (blau weniger, rot mehr). Enthalten sind Stadtstraßen und Autobahnabschnitte; die Autobahnen führen die Liste an. Live-Werte gibt es offen nicht.</p>
+ </div>
+ <div id="unf" hidden>
+  <div class="find" id="unfFind">Lade Unfalldaten …</div>
+  <p class="lab">Straße</p>
+  <div class="seg" data-f="ustr"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="0" aria-pressed="false">Trocken</button><button data-v="1" aria-pressed="false">Nass</button><button data-v="2" aria-pressed="false">Glatt</button></div>
+  <p class="lab">Jahre</p>
+  <div class="seg" data-f="ujahr" id="ujahr"></div>
+  <p class="lab">Schwere</p>
+  <div class="seg" data-f="ukat"><button data-v="alle" aria-pressed="true">Alle Verletzten</button><button data-v="schwer" aria-pressed="false">Schwer verletzt oder verstorben</button></div>
+  <p class="lab">Tageszeit</p>
+  <div class="seg" data-f="utb"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="frueh" aria-pressed="false">6–9</button><button data-v="tag" aria-pressed="false">9–15</button><button data-v="abend" aria-pressed="false">15–19</button><button data-v="nacht" aria-pressed="false">Nacht</button></div>
+  <p class="lab">Tage</p>
+  <div class="seg" data-f="udt"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="werktag" aria-pressed="false">Werktage</button><button data-v="wochenende" aria-pressed="false">Wochenende</button></div>
+  <div class="kpis" id="unfKpis"></div>
+  <div class="scale" id="unfScale"></div>
+  <div class="dots" id="unfDots"></div>
+  <p class="lab">Unfall-Schwerpunkte</p>
+  <ol class="top" id="unfTop"></ol>
+  <p class="warn" id="unfNote"></p>
+ </div>
+ <details class="src"><summary>Quellen und Lizenzen</summary><ul><li>Busse und Bahnen, Leihfahrzeuge: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit über MOTIS; <a href="https://transitous.org/sources/" target="_blank" rel="noopener">alle Quellen</a></li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Wetter: <a href="https://www.dwd.de/DE/service/rechtliche_hinweise/rechtliche_hinweise_node.html" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a></li><li>Radverkehr: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende – <a href="https://api.hamburg.de/datasets/v1/dauerzaehlstellen_rad" target="_blank" rel="noopener">Dauerzählstelle Rad</a> und <a href="https://api.hamburg.de/datasets/v1/verkehrsstaerken" target="_blank" rel="noopener">Verkehrsstärken Rad und Kfz</a> (<a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>), Zählstellen-Übersicht im <a href="https://www.geoportal.de/info/7E0B7C8A-20D5-4BFB-A9DA-C892638F74C8" target="_blank" rel="noopener">Geoportal</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Feiertage und Schulferien: <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a>, gemeinfrei (<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener">CC0</a>)</li><li>Unfälle: <a href="https://unfallatlas.statistikportal.de" target="_blank" rel="noopener">Unfallatlas</a>, Statistische Ämter des Bundes und der Länder, <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li></ul></details>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+</aside>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/leaflet-maplibre-gl.js"></script>
+<script src="basemap.js"></script>
+<script src="vehicles.js"></script>
+<script src="roadworks.js"></script>
+<script>
+const kpair=b=>{b=String(b);return b.includes(' / ')?' class="pair">'+b.split(' / ').map(x=>`<em>${x}</em>`).join(' / '):'>'+b};
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
+const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
+const map=L.map('map',{preferCanvas:true,zoomControl:false}).setView([53.56,10.0],12);
+L.control.zoom({position:'topright'}).addTo(map);
+HHBase(map,{dark});
+const rend=L.canvas({padding:.3}),layer=L.layerGroup().addTo(map);
+const st={view:'bus',wx:'alle',tb:'alle',dt:'alle',ustr:'alle',ujahr:'alle',ukat:'alle',utb:'alle',udt:'alle'};
+let D=null;
+
+// Farbskalen
+const HEAT=['#ffe08a','#f9a03f','#e4402b','#a3001e','#5a0012'];
+function heat(t){t=Math.max(0,Math.min(1,t));const i=Math.min(HEAT.length-2,Math.floor(t*(HEAT.length-1))),f=t*(HEAT.length-1)-i;return mix(HEAT[i],HEAT[i+1],f)}
+function mix(a,b,f){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*f).toString(16).padStart(2,'0')).join('')}
+function div(t){t=Math.max(-1,Math.min(1,t));return t<0?mix('#9aa3ad','#2f7fd8',-t):mix('#9aa3ad','#e4002b',t)}
+
+// Zellen-Auswahl
+function idx(wx){return D.cells.map((c,i)=>[c,i]).filter(([c])=>(wx==='alle'||c[0]===wx)&&(st.tb==='alle'||c[1]===st.tb)&&(st.dt==='alle'||c[2]===st.dt)).map(([,i])=>i)}
+const sum=(arr,ix)=>ix.reduce((s,i)=>s+(arr[i]||0),0);
+
+function draw(){
+ layer.clearLayers();
+ const v=st.view;$('filters').hidden=v==='rad'||v==='unf'||v==='kfz';$('rad').hidden=v!=='rad';$('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
+ if(v==='kfz'){drawKfz();return}
+ if(v==='rad'){drawRad();return}
+ if(v==='unf'){drawUnf();return}
+ CMP=st.wx==='schnee'||st.wx==='hitze'?st.wx:'nass';const diff=st.wx==='diff',I=idx(diff?'alle':st.wx),Iw=idx(CMP),Id=idx('trocken');
+ if(v==='park'){drawPark(diff,I,Iw,Id);return}
+ if(v==='punct'){drawPunct(diff,I,Iw,Id);return}
+ $('topLab').textContent='Größter Zeitverlust (Halt zu Halt)';
+ const snaps=sum(D.snaps,I),snW=sum(D.snaps,Iw),snD=sum(D.snaps,Id);
+ const busN=I.reduce((s,i)=>s+D.bus[i][1],0);
+ const minN=busN>20000?3:1;
+ let top=[];
+ if(st.view==='stau'){
+  $('topLab').hidden=true;$('top').innerHTML='';
+  for(const s of D.traffic){
+   let v;
+   if(diff){if(!snW||!snD)continue;v=sum(s.j,Iw)/snW-sum(s.j,Id)/snD;if(Math.abs(v)<.02)continue}
+   else{if(!snaps)continue;v=sum(s.j,I)/snaps;if(v<.02)continue}
+   const col=diff?div(v/.4):heat(v/.6),w=diff?2+Math.abs(v)*8:1.5+v*5;
+   for(const g of s.g)L.polyline(g,{renderer:rend,color:col,weight:w,opacity:.9}).bindPopup(()=>`<b>${esc(s.k||'Straße')}</b><br>`+(diff?`Stau-Anteil Regen ${fmt(sum(s.j,Iw)/snW*100)} % · trocken ${fmt(sum(s.j,Id)/snD*100)} %`:`${fmt(v*100)} % der Zeit dicht oder gestaut<br>davon zäh/gestaut ${fmt(sum(s.h,I)/snaps*100)} %`)).addTo(layer);
+  }
+  $('scale').innerHTML=diff?`<span>bei Regen besser</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>schlechter</span>`:`<span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>60 %+ der Zeit dicht</span>`;
+ }else{
+  $('topLab').hidden=false;
+  for(const p of D.pairs){
+   let v,n;
+   if(diff){const cw=sum(p.c,Iw),cd=sum(p.c,Id);if(cw<minN||cd<minN)continue;v=sum(p.s,Iw)/cw-sum(p.s,Id)/cd;n=cw+cd}
+   else{n=sum(p.c,I);if(n<minN)continue;v=sum(p.s,I)/n}
+   if(!diff&&v<5)continue;
+   const col=diff?div(v/60):heat(v/120);
+   L.polyline(p.g,{renderer:rend,color:col,weight:diff?3+Math.min(6,Math.abs(v)/10):2+Math.min(6,v/20),opacity:.9})
+    .bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Linien ${esc(p.l.join(', '))}<br>`+(diff?`bei Regen ${v>0?'+':''}${fmt(v)} s gegenüber trocken`:`Ø ${fmt(v)} s langsamer als Fahrplan`)+`<br><span style="opacity:.7">${n} Messungen</span>`).addTo(layer);
+   top.push({p,v,n});
+  }
+  top.sort((a,b)=>b.v-a.v);top=top.slice(0,8);
+  $('top').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.p.a)} → ${esc(t.p.b)}<br><span class="ln">Linie ${esc(t.p.l.slice(0,3).join(', '))} · ${t.n}×</span></span><span class="v">${diff&&t.v>0?'+':''}${fmt(t.v)} s</span></li>`).join('')||'<li>Noch keine Werte für diese Auswahl.</li>';
+  $('top').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){const p=top[+li.dataset.i].p;map.fitBounds(L.latLngBounds(p.g),{maxZoom:16,padding:[40,40]})}};
+  $('scale').innerHTML=diff?`<span>bei Regen schneller</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>langsamer</span>`:`<span>+5 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`;
+ }
+ // Kennzahlen
+ const share=ix=>{const n=sum(D.netsize,ix);return n?sum(D.jamsum,ix)/n*100:null};
+ const loss=ix=>{const s=ix.reduce((a,i)=>a+D.bus[i][0],0),n=ix.reduce((a,i)=>a+D.bus[i][1],0);return n?s/n:null};
+ $('kpis').innerHTML=[
+  [`${fmt(share(diff?I:I),1)} %`,'des Straßennetzes dicht oder gestaut'],
+  [`${fmt(loss(I),0)} s`,'Ø Verlust je Bus-Abschnitt'],
+  [`${fmt(share(Id),1)} % / ${fmt(share(Iw),1)} %`,`Stau-Anteil trocken / ${WXN[CMP]}`],
+  [`${fmt(loss(Id),0)} / ${fmt(loss(Iw),0)} s`,`Bus-Verlust trocken / ${WXN[CMP]}`]
+ ].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
+ $('warn').textContent=coverage(snaps)+FERIEN_NOTE;
+}
+
+let CMP='nass';  // Vergleichswetter zu trocken: Regen, oder Schnee/Hitze wenn gewählt
+const WXN={trocken:'trocken',nass:'Regen',schnee:'Schnee',hitze:'Hitze'};
+const FERIEN_NOTE=' „Werktage“ heißt Montag bis Freitag außerhalb der Hamburger Schulferien; Feiertage zählen wie Wochenende.';
+function coverage(snaps){const hrs=snaps*5/60,wetH=(D.wxcount.nass||0)*5/60,h=k=>(D.wxcount[k]||0)*5/60;
+ if(st.wx==='schnee'||st.wx==='hitze'){const x=h(st.wx);return x<1?`Bisher gab es keine Messung ${st.wx==='schnee'?'bei Schnee oder Glätte (Schnee, Schneeregen oder Niederschlag bis 1 °C)':'bei Hitze (ab 28 °C)'}. Sobald das Wetter in Hamburg so ist, füllt sich diese Ansicht von selbst.`:`Grundlage: ${fmt(x,1)} Stunden ${st.wx==='schnee'?'mit Schnee oder Glätte':'mit Hitze ab 28 °C'}. `+(x<6?'Das ist noch wenig, die Werte schwanken stark.':'')}
+ return hrs<72||wetH<6?`Bisher ${fmt(hrs,1)} Stunden aufgezeichnet, davon ${fmt(wetH,1)} mit Regen. Aussagekräftig wird der Vergleich nach ein bis zwei Wochen mit mehreren Regentagen.`:`Grundlage: ${fmt(hrs,0)} Stunden, davon ${fmt(wetH,0)} mit Regen.`}
+
+// ---- Pünktlichkeit je Buslinie (Abfahrt ≥ 3 min nach Fahrplan = verspätet)
+let selLine=null;
+function drawPunct(diff,I,Iw,Id){
+ const MIN=20,L0=D.lines||[];
+ const stat=(x,ix)=>{const n=sum(x.n,ix);return n?{n,d:sum(x.d,ix)/n/60,late:sum(x.x,ix)/n*100}:{n:0}};
+ const all=(ix)=>{let n=0,d=0,x=0;for(const l of L0){n+=sum(l.n,ix);d+=sum(l.d,ix);x+=sum(l.x,ix)}return n?{n,d:d/n/60,late:x/n*100}:{n:0}};
+ const rows=[];
+ for(const l of L0){
+  if(diff){const w=stat(l,Iw),t=stat(l,Id);if(w.n<MIN||t.n<MIN)continue;rows.push({l,v:w.late-t.late,dd:w.d-t.d,n:w.n+t.n,w,t})}
+  else{const a=stat(l,I);if(a.n<MIN)continue;rows.push({l,v:a.late,dd:a.d,n:a.n})}}
+ rows.sort((a,b)=>b.v-a.v);
+ const badge=l=>{const c=V.CAT[l.k]||V.CAT.B;return`<span class="lb" style="background:${c.col}">${esc(l.l)}</span>`};
+ const li=(r,i)=>`<li data-i="${i}"${selLine===r.l.l?' class="sel"':''}><span>${badge(r.l)}<span class="ln">${diff?`Regen ${fmt(r.w.late)} % · trocken ${fmt(r.t.late)} %`:`Ø ${r.dd>=0?'+':''}${fmt(r.dd,1)} min`} · ${fmt(r.n)} Messungen</span></span><span class="v">${diff&&r.v>0?'+':''}${fmt(r.v)}${diff?' Pkt':' %'}</span></li>`;
+ const worst=rows.slice(0,12),best=diff?[]:rows.slice(-5).reverse().filter(r=>!worst.includes(r)),list=[...worst,...best];
+ $('topLab').hidden=false;$('topLab').textContent=diff?'Bei Regen am stärksten zusätzlich verspätet (Anteil ≥ 3 min)':'Unpünktlichste Buslinien (Anteil der Abfahrten ≥ 3 min zu spät)';
+ $('top').innerHTML=(worst.map((r,i)=>li(r,i)).join('')+(best.length?`<li class="sep">Am pünktlichsten</li>`+best.map((r,i)=>li(r,worst.length+i)).join(''):''))||'<li>Noch zu wenige Messungen für diese Auswahl.</li>';
+ $('top').onclick=e=>{const el=e.target.closest('li[data-i]');if(!el)return;const r=list[+el.dataset.i];selLine=selLine===r.l.l?null:r.l.l;draw();if(selLine)fitLine(selLine)};
+ // Karte: Abschnitte der gewählten Linie, eingefärbt nach Zeitverlust
+ if(selLine){for(const p of D.pairs){if(!p.l.includes(selLine))continue;const n=sum(p.c,I);if(!n)continue;const v=sum(p.s,I)/n;
+  L.polyline(p.g,{renderer:rend,color:heat(Math.max(0,v)/120),weight:5,opacity:.95}).bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Ø ${fmt(v)} s langsamer als Fahrplan<br><span style="opacity:.7">${n} Messungen, alle Linien auf diesem Abschnitt</span>`).addTo(layer)}}
+ const A=all(I),T=all(Id),W=all(Iw);
+ $('kpis').innerHTML=[[`${fmt(A.n?100-A.late:null)} %`,'der Bus-Abfahrten pünktlich (unter 3 min)'],[`${A.n?(A.d>=0?'+':'')+fmt(A.d,1):'–'} min`,'Ø Abweichung vom Fahrplan'],
+  [`${fmt(T.n?100-T.late:null)} % / ${fmt(W.n?100-W.late:null)} %`,`pünktlich trocken / ${WXN[CMP]}`],[`${rows.length}`,`Linien mit mindestens ${MIN} Messungen`]].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
+ $('scale').innerHTML=selLine?`<span>Linie ${esc(selLine)}: +0 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`:`<span style="flex:1">Linie in der Liste antippen: ihre Abschnitte erscheinen auf der Karte.</span>`;
+ $('warn').textContent=coverage(sum(D.snaps,I))+' Gemessen wird die Abfahrt an jedem Halt, an dem ein Bus gerade vorbeikommt (Echtzeit, Stichprobe alle 5 Minuten). Nur Busse; U- und S-Bahn sind noch nicht erfasst.'+FERIEN_NOTE;
+}
+function fitLine(l){const g=D.pairs.filter(p=>p.l.includes(l)).flatMap(p=>p.g);if(g.length)map.fitBounds(L.latLngBounds(g),{padding:[40,40],maxZoom:15})}
+
+// ---- Parkhäuser: mittlere Auslastung je Wetter/Tageszeit/Tagtyp
+function drawPark(diff,I,Iw,Id){
+ const P=D.parking||[],avg=(p,ix)=>{const n=sum(p.c,ix);return n>=1?sum(p.s,ix)/n:null};
+ const tot=ix=>{const s=ix.reduce((a,i)=>a+D.parktot[i][0],0),n=ix.reduce((a,i)=>a+D.parktot[i][1],0);return n?s/n:null};
+ const rows=[];
+ for(const p of P){
+  const a=avg(p,I),w=avg(p,Iw),d=avg(p,Id),v=diff?(w!=null&&d!=null?w-d:null):a;if(v==null)continue;
+  rows.push({p,v,n:sum(p.c,diff?[...Iw,...Id]:I)});
+  L.circleMarker(p.ll,{renderer:rend,radius:5+Math.sqrt(p.total||100)/4,weight:1.2,color:'#111',fillColor:diff?div(v/20):heat(v/100),fillOpacity:.92})
+   .bindPopup(`<b>${esc(p.name)}</b><br>${p.total?fmt(p.total)+' Stellplätze<br>':''}`+(diff?`bei Regen ${v>0?'+':''}${fmt(v)} Prozentpunkte voller`:`Ø ${fmt(v)} % belegt`)+
+    `<br>trocken ${fmt(d)} % · Regen ${fmt(w)} %<br><span style="opacity:.7">${rows.at(-1).n} Messungen</span>`).addTo(layer);
+ }
+ rows.sort((a,b)=>b.v-a.v);const top=rows.slice(0,8);
+ $('topLab').hidden=false;$('topLab').textContent=diff?'Bei Regen am stärksten zusätzlich belegt':'Am vollsten';
+ $('top').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.p.name)}<br><span class="ln">${t.p.total?fmt(t.p.total)+' Plätze · ':''}${t.n} Messungen</span></span><span class="v">${diff&&t.v>0?'+':''}${fmt(t.v)}${diff?' Pkt':' %'}</span></li>`).join('')||'<li>Noch keine Werte für diese Auswahl.</li>';
+ $('top').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.setView(top[+li.dataset.i].p.ll,16)};
+ $('kpis').innerHTML=[[`${fmt(tot(I))} %`,'Ø Auslastung der Parkhäuser'],[`${rows.length}`,'Parkhäuser mit Meldungen'],[`${fmt(tot(Id))} % / ${fmt(tot(Iw))} %`,`Auslastung trocken / ${WXN[CMP]}`],
+  [`${fmt(sum(D.parktot.map(x=>x[1]),I))}`,'Einzelmeldungen']].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
+ $('scale').innerHTML=diff?`<span>bei Regen leerer</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>voller</span>`:`<span>leer</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>voll</span>`;
+ $('warn').textContent=coverage(sum(D.snaps,I))+' Von 133 Parkhäusern melden nur etwa 30 ihre Belegung; gezählt werden nur Meldungen, die höchstens 20 Minuten alt sind.'+FERIEN_NOTE;
+}
+
+function drawRad(){
+ const b=D.bike;if(!b){$('radFind').textContent='Rad-Daten konnten nicht geladen werden.';return}
+ drawDtv();
+ L.circleMarker([53.55924,10.00848],{radius:9,color:'#fff',weight:2,fillColor:'#2f7fd8',fillOpacity:1}).bindPopup(`<b>Dauerzählstelle ${esc(b.station)}</b><br>stündliche Werte seit 2014, Grundlage der Kurve`).addTo(layer);
+ const H=[...Array(12)].map((_,i)=>i+7),avg=k=>H.reduce((s,h)=>s+(b[k][h]||0),0)/H.length;
+ const dry=avg('werktag_trocken'),wet=avg('werktag_nass'),drop=(1-wet/dry)*100,rf=b.ref||{};
+ const cmp=(a,r,min)=>rf[a]&&rf[r]&&rf[a][1]>=min&&rf[a][0]!=null&&rf[r][0]?(rf[a][0]/rf[r][0]-1)*100:null;
+ const sn=cmp('schnee','kalt',20),ht=cmp('hitze','warm',20);
+ $('radFind').innerHTML=`Bei Regen sind an der Alster werktags <b>${fmt(drop)} % weniger Radfahrer</b> unterwegs (7–19 Uhr, ${fmt(wet)} statt ${fmt(dry)} pro Stunde).`+
+  (sn!=null?`<br>❄ Bei Schnee oder Glätte sind es <b>${fmt(-sn)} % weniger</b> als an trockenen kalten Tagen bis 3 °C (${fmt(rf.schnee[0])} statt ${fmt(rf.kalt[0])} pro Stunde, ${b.days?.schnee??'?'} Schneetage).`:'')+
+  (ht!=null?`<br>🔥 Bei Hitze ab 28 °C ${Math.abs(ht)<5?'<b>kaum ein Unterschied</b>':ht<0?`<b>${fmt(-ht)} % weniger</b>`:`<b>${fmt(ht)} % mehr</b>`} gegenüber trockenen Tagen mit 20 bis 28 °C (${fmt(rf.hitze[0])} statt ${fmt(rf.warm[0])} pro Stunde, ${b.days?.hitze??'?'} heiße Tage).`:'');
+ const SER=[['werktag_trocken','#f39200','trocken'],['werktag_nass','#2f7fd8','Regen'],['werktag_schnee','#7fc8e8','Schnee, Glätte'],['werktag_hitze','#e4002b','Hitze ab 28 °C']].filter(([k])=>b[k]&&(b.hours?.[k]||0)>=60);
+ $('radLegend').innerHTML=SER.map(([,c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('');
+ const svg=$('radChart'),draw=()=>{const W=svg.clientWidth,Hh=svg.clientHeight,pad=[8,8,22,34];
+  const all=SER.flatMap(([k])=>b[k]).filter(x=>x!=null),mx=Math.ceil(Math.max(...all)/200)*200;
+  const x=h=>pad[3]+h/23*(W-pad[1]-pad[3]),y=v=>pad[0]+(1-v/mx)*(Hh-pad[0]-pad[2]);
+  const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" points="${b[k].map((v,h)=>v==null?'':`${x(h)},${y(v)}`).join(' ')}"/>`;
+  let g='';for(let v=0;v<=mx;v+=mx/4)g+=`<line x1="${pad[3]}" x2="${W-pad[1]}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${pad[3]-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v}</text>`;
+  for(const h of(W<320?[0,6,12,18,23]:[0,3,6,9,12,15,18,21]))g+=`<text x="${x(h)}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${h} Uhr</text>`;
+  svg.innerHTML=g+SER.map(([k,c])=>line(k,c)).join('')};
+ draw();if(!svg._ro){svg._ro=new ResizeObserver(draw);svg._ro.observe(svg)}
+ const mt=Math.max(...b.temp.map(t=>t[1]));
+ $('tempBars').innerHTML=b.temp.map(([t,v])=>`<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0"><span style="width:76px;white-space:nowrap">${t} bis ${t+5} °C</span><span style="flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden"><span style="display:block;height:100%;width:${v/mt*100}%;background:${heat((t+10)/45)}"></span></span><span style="width:34px;text-align:right;font-variant-numeric:tabular-nums">${fmt(v)}</span></div>`).join('');
+ $('radNote').textContent=`Kurve: Dauerzählstelle ${b.station}, stündlich, ${b.from} bis ${b.to}; Wetter: DWD über Bright Sky. Karte: Kreisgröße = Radfahrer pro Tag im Jahresmittel, Farbe = Veränderung seit dem ersten Messjahr. Für die übrigen der rund 860 Hamburger Rad-Zählstellen veröffentlicht die Stadt keine Werte. Regen = mindestens 0,1 mm in der Stunde; Schnee, Glätte = Schnee, Schneeregen oder Niederschlag bis 1 °C; Hitze = trocken ab 28 °C. Schnee und Hitze werden mit ähnlich kalten bzw. warmen trockenen Stunden verglichen, sonst stünde Winter gegen Sommer. Die Kurven für Schnee und Hitze beruhen auf wenigen Stunden und schwanken stärker. Autos werden in Hamburg nicht offen live gezählt; für den Autoverkehr dient die Stau-Lage als Maß.`;
+}
+
+// ---- Zählstellen mit Tageswerten pro Jahr (Verkehrsstärken Hamburg): Rad und Kfz
+const VS='https://api.hamburg.de/datasets/v1/verkehrsstaerken/collections/';
+const CNT={
+ rad:{url:VS+'radverkehr_dtv_dtvw/items?f=json&limit=500',unit:'Radfahrer',up:'#2ea836',down:'#e4002b',size:9,ids:['dtvFind','dtvScale','dtvTop'],data:null,loading:false},
+ kfz:{url:VS+'verkehrsstaerken_dtv_dtvw/items?f=json&limit=1000',unit:'Kfz',up:'#e4002b',down:'#2f7fd8',size:28,ids:['kfzFind','kfzScale','kfzTop'],data:null,loading:false}};
+const series=(S,a,b)=>{const both=S.filter(s=>s.ys.includes(a)&&s.ys.includes(b)),sm=y=>both.reduce((x,s)=>x+s.v[y],0);return{n:both.length,ch:both.length?sm(b)/sm(a)-1:null}};
+function drawCount(key,after){
+ const C=CNT[key],[iF,iS,iT]=C.ids;
+ if(!C.data){if(!C.loading){C.loading=true;fetch(C.url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
+  .then(d=>{C.data=d.features.map(f=>{const p=f.properties,ys=Object.keys(p).filter(k=>/^dtv_\d{4}$/.test(k)&&p[k]!=null).map(k=>+k.slice(4)).sort();
+   return{name:p.bezeichnung,ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]],ys,v:Object.fromEntries(ys.map(y=>[y,p['dtv_'+y]])),w:Object.fromEntries(ys.map(y=>[y,p['dtvw_'+y]])),
+    sv:Object.fromEntries(ys.map(y=>[y,p['sv_am_dtvw_'+y]])),m:Object.fromEntries(ys.map(y=>[y,p['erhebungsmethode_'+y]])),note:p.anmerkung}}).filter(s=>s.ys.length);
+   if(D)draw()}).catch(e=>{C.loading=false;$(iF).textContent='Zählstellen nicht erreichbar ('+e.message+').'})}return}
+ const S=C.data,last=Math.max(...S.flatMap(s=>s.ys)),yrs=[...new Set(S.flatMap(s=>s.ys))].sort();
+ // Vergleichsjahr: das früheste, für das mindestens 20 Stellen auch einen Wert im letzten Jahr haben
+ const first=yrs.find(y=>y<last&&series(S,y,last).n>=20)??last;
+ const tr=s=>{const a=s.ys[0],b=s.ys.at(-1);return b>a&&s.v[a]?(s.v[b]/s.v[a]-1):null};
+ const col=t=>t==null?'#9aa3ad':t>=0?mix('#9aa3ad',C.up,Math.min(1,t/.25)):mix('#9aa3ad',C.down,Math.min(1,-t/.25));
+ for(const s of [...S].sort((a,b)=>b.v[b.ys.at(-1)]-a.v[a.ys.at(-1)])){const y=s.ys.at(-1),v=s.v[y],t=tr(s);
+  L.circleMarker(s.ll,{renderer:rend,radius:3+Math.sqrt(v)/C.size,weight:1,color:'#111',fillColor:col(t),fillOpacity:.9})
+   .bindPopup(()=>`<b>${esc(s.name)}</b><br>${fmt(v)} ${C.unit} pro Tag (${y}), werktags ${fmt(s.w[y])}`+(s.sv[y]!=null?`, Lkw-Anteil ${s.sv[y]} %`:'')+'<br>'+
+    s.ys.map(k=>`${k}: ${fmt(s.v[k])}`).join(' · ')+(t!=null?`<br>Veränderung ${s.ys[0]}–${y}: <b>${t>0?'+':''}${fmt(t*100)} %</b>`:'')+
+    `<br><span style="opacity:.7">${esc(s.m[y]||'')}${s.note?' · '+esc(s.note):''}</span>`).addTo(layer)}
+ const cur=S.filter(s=>s.ys.includes(last)),a=series(S,first,last);
+ $(iF).innerHTML=`${cur.length} Zählstellen, im Mittel <b>${fmt(cur.reduce((x,s)=>x+s.v[last],0)/cur.length)} ${C.unit} pro Tag</b> (${last}).`+(a.ch!=null?` An den ${a.n} Stellen mit Werten seit ${first}: <b>${a.ch>0?'+':''}${fmt(a.ch*100)} %</b>.`:'')+(after?after(S,last):'');
+ $(iS).innerHTML=`<span>weniger</span><i style="background:linear-gradient(90deg,${C.down},#9aa3ad,${C.up})"></i><span>mehr ${C.unit} seit dem ersten Messjahr</span>`;
+ const top=cur.sort((p,q)=>q.v[last]-p.v[last]).slice(0,5);
+ $(iT).innerHTML=top.map((s,i)=>`<li data-i="${i}"><span>${esc(s.name)}</span><span class="v">${fmt(s.v[last])}</span></li>`).join('');
+ $(iT).onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.setView(top[+li.dataset.i].ll,16)};
+}
+const drawDtv=()=>drawCount('rad');
+function drawKfz(){
+ drawCount('kfz',(S,last)=>{
+  const pre=series(S,2019,last),k21=series(S,2021,last),R=CNT.rad.data,r21=R?series(R,2021,last):null;
+  return (pre.n?`<br>Gegenüber 2019, vor Corona: <b>${pre.ch>0?'+':''}${fmt(pre.ch*100)} %</b> (${pre.n} Stellen).`:'')+
+   (k21.n&&r21&&r21.n?`<br>Seit 2021: Autos <b>${k21.ch>0?'+':''}${fmt(k21.ch*100)} %</b>, Räder <b>${r21.ch>0?'+':''}${fmt(r21.ch*100)} %</b> (je an den Stellen mit Werten in beiden Jahren).`:'');
+ });
+ if(!CNT.rad.data)drawCount('rad'); // nur laden, für den Vergleich
+}
+
+// ---- Rad-Unfälle (Unfallatlas)
+let U=null,uLoading=false;
+const TBH=h=>h>=6&&h<9?'frueh':h>=9&&h<15?'tag':h>=15&&h<19?'abend':'nacht';
+const STR=['trockener','nasser','glatter'];
+function loadUnf(){
+ if(U||uLoading)return;uLoading=true;
+ fetch('data/unfaelle.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{U=d.rows;
+  const ys=[...new Set(U.map(r=>r[2]))].sort(),last=ys[ys.length-1];
+  $('ujahr').innerHTML=`<button data-v="alle" aria-pressed="true">${ys[0]}–${last}</button><button data-v="3" aria-pressed="false">Letzte 3 Jahre</button><button data-v="${last}" aria-pressed="false">${last}</button>`;
+  if(st.view==='unf')draw()}).catch(e=>{$('unfFind').textContent='Keine Unfalldaten gefunden. Erst "python unfaelle.py" ausführen. ('+e.message+')'});
+}
+function stopNear(lat,lon){ // nächste Haltestelle aus den Bus-Abschnitten, als Ortsangabe
+ let best=null,bd=1e9;const k=Math.cos(lat*Math.PI/180);
+ for(const p of D.pairs)for(const [pt,nm] of [[p.g[0],p.a],[p.g[p.g.length-1],p.b]]){const d=((pt[0]-lat)*111320)**2+((pt[1]-lon)*111320*k)**2;if(d<bd){bd=d;best=nm}}
+ return best&&bd<450**2?'bei '+best:`bei ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+}
+// Quadrat-Marker auf dem Canvas (Leaflet kennt nur Kreise)
+const Sq=L.CircleMarker.extend({_updatePath(){const r=this._renderer,p=this._point,s=this._radius,ctx=r._ctx;if(!r._drawing||this._empty())return;ctx.beginPath();ctx.rect(p.x-s,p.y-s,2*s,2*s);r._fillStroke(ctx,this)}});
+function drawUnf(){
+ if(!U){loadUnf();return}
+ const ys=[...new Set(U.map(r=>r[2]))].sort(),last=ys[ys.length-1];
+ const yOk=st.ujahr==='alle'?()=>true:st.ujahr==='3'?y=>y>last-3:y=>y===+st.ujahr;
+ const base=U.filter(r=>yOk(r[2])&&(st.ukat==='alle'||r[6]<=2)&&(st.utb==='alle'||TBH(r[4])===st.utb)&&(st.udt==='alle'||((r[5]===1||r[5]===7)?'wochenende':'werktag')===st.udt));
+ const rows=st.ustr==='alle'?base:base.filter(r=>String(r[7])===st.ustr);
+ const z=map.getZoom(),m=z>=16?40:z>=15?70:z>=14?120:z>=13?220:z>=12?380:650,dl=m/111320,dn=m/(111320*Math.cos(53.55*Math.PI/180));
+ const cells=new Map();
+ for(const r of rows){const key=Math.floor(r[0]/dl)+'|'+Math.floor(r[1]/dn);let c=cells.get(key);if(!c)cells.set(key,c={n:0,la:0,lo:0,wet:0,sev:0,dead:0,dark:0});
+  c.n++;c.la+=r[0];c.lo+=r[1];if(r[7]>=1)c.wet++;if(r[6]<=2)c.sev++;if(r[6]===1)c.dead++;if(r[8]===2)c.dark++}
+ const list=[...cells.values()].sort((a,b)=>a.n-b.n),ns=list.map(c=>c.n),ref=Math.max(3,ns[Math.floor(ns.length*.98)]||1);
+ const nyears=new Set(rows.map(r=>r[2])).size||1;
+ for(const c of list){const la=c.la/c.n,lo=c.lo/c.n,t=c.n/ref;
+  L.circleMarker([la,lo],{renderer:rend,radius:Math.max(2.5,Math.min(16,(z>=14?2.5:2)+Math.sqrt(c.n)*(z>=14?2:1.4))),weight:.6,color:'rgba(0,0,0,.5)',fillColor:heat(Math.min(1,t)),fillOpacity:.85})
+   .bindPopup(()=>`<b>${c.n} Rad-Unfall${c.n>1?'e':''}</b> ${esc(stopNear(la,lo))}<br>davon ${c.wet} auf nasser oder glatter Straße<br>${c.sev-c.dead} schwer verletzt${c.dead?` · <b>${c.dead} verstorben</b>`:''} · ${c.dark} bei Dunkelheit`).addTo(layer)}
+ // Einzelne Unfälle nur aus dem neuesten Jahr, als Quadrat: weiß = schwer verletzt, weiß mit rotem Kern = verstorben
+ const DOT='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#111" stroke-width="1"/></svg>';
+ const DEAD='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#111" stroke-width="1"/><rect x="5" y="5" width="6" height="6" fill="#e4002b"/></svg>';
+ const single=rows.filter(r=>r[2]===last);
+ const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+ const info=r=>`${MON[(r[3]||1)-1]} ${r[2]}, gegen ${r[4]} Uhr${r[5]===1||r[5]===7?' (Wochenende)':''}<br>Straße ${['trocken','nass','glatt'][r[7]]??'–'} · ${['hell','Dämmerung','dunkel'][r[8]]??'–'}<br><span style="opacity:.7">${esc(stopNear(r[0],r[1]))}</span>`;
+ const rs=z>=15?4:z>=13?3.2:2.6;
+ for(const r of single)if(r[6]===2)new Sq([r[0],r[1]],{renderer:rend,radius:rs,weight:1,color:'#111',fillColor:'#fff',fillOpacity:1}).bindPopup(()=>`<b>Schwer verletzt</b><br>`+info(r)).addTo(layer);
+ for(const r of single)if(r[6]===1){
+  new Sq([r[0],r[1]],{renderer:rend,radius:rs+2.5,weight:1.2,color:'#111',fillColor:'#fff',fillOpacity:1}).bindPopup(()=>`<b>Hier ist bei einem Rad-Unfall ein Mensch verstorben</b><br>`+info(r)).addTo(layer);
+  new Sq([r[0],r[1]],{renderer:rend,radius:(rs+2.5)/2,weight:0,fillColor:'#e4002b',fillOpacity:1,interactive:false}).addTo(layer)}
+ // Kennzahlen
+ const n=rows.length,wetN=base.filter(r=>r[7]>=1).length,sev=rows.filter(r=>r[6]<=2).length,dark=rows.filter(r=>r[8]===2).length,dead=rows.filter(r=>r[6]===1).length;
+ $('unfKpis').innerHTML=[[fmt(n),'Unfälle mit Rad, Verletzte'],[fmt(n/nyears),'pro Jahr im Mittel'],[DOT+fmt(sev-dead),'Unfälle mit schwer Verletzten'],[DEAD+fmt(dead),'Unfälle, bei denen ein Mensch verstorben ist']].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
+ const wetShare=base.length?wetN/base.length*100:null;
+ const iceN=base.filter(r=>r[7]===2).length;const rf=D.bike?.ref,sd=rf?.schnee?.[0]&&rf?.kalt?.[0]?(1-rf.schnee[0]/rf.kalt[0])*100:null;
+ $('unfFind').innerHTML=st.ustr==='alle'?`<b>${fmt(wetShare)} % der Rad-Unfälle</b> passieren auf nasser oder glatter Straße. Die übrigen ${fmt(100-wetShare)} % bei trockenem Wetter, dann sind aber auch viel mehr Radfahrer unterwegs.`+(iceN?` ❄ ${fmt(iceN)} Unfälle geschahen auf <b>winterglatter Straße</b> (Filter „Glatt“) – wenig, weil bei Schnee kaum jemand Rad fährt.`:'')
+  :st.ustr==='2'?`❄ ${fmt(n)} Rad-Unfälle auf winterglatter Straße (Schnee, Eis, Reif), ${fmt(base.length?n/base.length*100:null,1)} % aller Rad-Unfälle in dieser Auswahl. `+(sd!=null?` Bei Schnee fahren an der Alster rund ${fmt(sd)} % weniger Menschen Rad – gemessen an den wenigen Fahrten dürfte das Risiko also höher sein, als die kleine Zahl vermuten lässt.`:'')
+  :`${fmt(n)} Rad-Unfälle auf ${STR[+st.ustr]} Straße, das sind ${fmt(base.length?n/base.length*100:null)} % aller Rad-Unfälle in dieser Auswahl.`;
+ $('unfDots').innerHTML=single.length?`<span>${DOT}schwer verletzt ${last}</span><span>${DEAD}verstorben ${last}</span>`:'';
+ $('unfScale').innerHTML=`<span>1 Unfall</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>${ref}+ auf ${m} m</span>`;
+ const top=[...list].sort((a,b)=>b.n-a.n).slice(0,8);
+ $('unfTop').innerHTML=top.map((c,i)=>`<li data-i="${i}"><span>${esc(stopNear(c.la/c.n,c.lo/c.n))}<br><span class="ln">${c.wet} nass · ${c.sev-c.dead} schwer${c.dead?` · ${c.dead} verstorben`:''}</span></span><span class="v">${c.n}</span></li>`).join('')||'<li>Keine Unfälle in dieser Auswahl.</li>';
+ $('unfTop').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){const c=top[+li.dataset.i];map.setView([c.la/c.n,c.lo/c.n],Math.max(16,z))}};
+ $('unfNote').innerHTML=`Unfälle mit Verletzten, an denen ein Fahrrad beteiligt war (auch Pedelecs), ${ys[0]} bis ${last}. Gezählt wird nach Ort, zusammengefasst auf ${m} m – beim Hineinzoomen wird es genauer. Farbige Flächen: alle Unfälle mit Verletzten, nach Ort zusammengefasst. Weiße Quadrate: einzelne Unfälle mit schwer Verletzten aus ${last}, genau am Unfallort. Weiß mit rotem Kern: Hier ist ${last} ein Mensch verstorben, nicht immer der Radfahrer selbst. „Nass“ heißt Straße nass, feucht oder schlüpfrig, das kann auch nach dem Regen sein. Quelle: <a href="https://unfallatlas.statistikportal.de" target="_blank" rel="noopener">Unfallatlas</a>, Statistische Ämter des Bundes und der Länder, dl-de/by-2-0.`;
+}
+map.on('zoomend',()=>{if(D&&st.view==='unf')draw()});
+
+for(const g of document.querySelectorAll('.seg,.tabs'))g.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;
+ for(const x of g.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===bt));
+ if(g.id==='tabs')st.view=bt.dataset.v;else st[g.dataset.f]=bt.dataset.v;if(D)draw()});
+
+// Verkehrsmittel einzeln an- und abwählbar; Klick mit gedrückter Strg-/Cmd-Taste oder Doppelklick = nur dieses
+const MODES=['U','S','M','X','B','N','F','R','D','C'],shownV=new Set(MODES);
+const V=HHVehicles(map,{dark,filter:s=>shownV.has(s.cat)||!MODES.includes(s.cat)&&shownV.size===MODES.length,onCounts:c=>{
+ let n=0;for(const k of MODES){const el=document.querySelector(`#chips [data-m="${k}"] b`);if(el)el.textContent=c[k]||'';if(shownV.has(k))n+=c[k]||0}
+ $('liveN').textContent=$('liveOn').checked?n+' unterwegs':''}});
+$('chips').innerHTML=MODES.map(k=>`<button data-m="${k}" aria-pressed="true" title="Klick: an/aus · Doppelklick: nur ${esc(V.CAT[k].name)}">${V.icon(V.CAT[k])}${esc(V.CAT[k].name)} <b></b></button>`).join('')+'<button class="all" data-m="*">alle</button>';
+const syncChips=()=>{for(const b of $('chips').querySelectorAll('[data-m]'))if(b.dataset.m!=='*')b.setAttribute('aria-pressed',String(shownV.has(b.dataset.m)));V.draw()};
+let chipT=null;
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.m;
+ if(k==='*'){MODES.forEach(m=>shownV.add(m));syncChips();return}
+ if(e.ctrlKey||e.metaKey){shownV.clear();shownV.add(k);syncChips();return}
+ clearTimeout(chipT);chipT=setTimeout(()=>{shownV.has(k)?shownV.delete(k):shownV.add(k);syncChips()},220)});
+$('chips').addEventListener('dblclick',e=>{const b=e.target.closest('button');if(!b||b.dataset.m==='*')return;clearTimeout(chipT);shownV.clear();shownV.add(b.dataset.m);syncChips()});
+const RW=HHRoadworks(map,{onCount:(n,src)=>{$('rwN').textContent=n==null?'':n+' aktuell';$('rwN').title=src||''},onError:m=>{$('rwN').textContent='nicht erreichbar'}});
+$('rwOn').onchange=e=>RW.setOn(e.target.checked);
+$('liveOn').onchange=e=>{V.setOn(e.target.checked);$('chips').hidden=!e.target.checked};
+fetch('data/heatmap.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;
+ const f=s=>s?new Date(s).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
+ $('meta').innerHTML=`Aufzeichnung ${f(d.range[0])} bis ${f(d.range[1])} · ausgewertet ${f(d.built)}<br>Quellen und Lizenzen: ganz unten im Bogen`;
+ draw()}).catch(e=>{$('meta').textContent='Keine Auswertung gefunden. Erst "python aggregate.py" ausführen. ('+e.message+')'});
+}
+</script>
+</body>
+</html>

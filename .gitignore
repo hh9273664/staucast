@@ -1,0 +1,5 @@
+# Rohdaten liegen im Zweig "daten", nicht im Code
+data/
+__pycache__/
+*.tmp
+_site/

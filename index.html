@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staucast – Busse, Bahnen und Stau in Hamburg live</title>
+<meta name="description" content="Staucast: Busse, Bahnen und Stau in Hamburg, live und bei jedem Wetter. Live-Karte und Heatmap, wo Hamburg Zeit verliert.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="vendor/fonts/archivo.css">
+<style>
+/* VOICE: nüchtern, Leitstelle – was fährt gerade, wo staut es.
+   IDEA: Fahrgastinformations-Anzeige / Leitstellenmonitor.
+   PICTURE: die Karte selbst, randlos, mit Fahrzeugpunkten und Verkehrslage-Linien.
+   COLOUR and TYPE: tiefes Nachtblau, Linienfarben der Verkehrsmittel, Signalrot für Stau; Archivo.
+   LAYOUT: Karte füllt alles, schwebende Leiste links (unten auf dem Handy). */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#e9edf2);--mute:light-dark(#5b6470,#98a2ae);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(rgba(255,255,255,.95),rgba(18,22,28,.94));--red:#e4002b;--accent:#9b1520}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#0e1116}
+.panel{position:fixed;z-index:500;top:14px;left:14px;width:340px;max-width:calc(100% - 28px);overflow-x:hidden;max-height:calc(100% - 28px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+h1{padding-right:96px;font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 2px;border-top:5px solid var(--accent);padding-top:10px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 12px}
+.hm{display:block;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:rgba(228,0,43,.14);border:1px solid rgba(228,0,43,.45);color:inherit;font-weight:700;font-size:14px;text-decoration:none}
+.hm:hover{background:rgba(228,0,43,.24)}
+.hm span{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.grp{border-top:1px solid var(--line);padding:10px 0}
+.grp h2{font-size:13px;font-weight:600;margin:0 0 6px;color:var(--mute)}
+label.row{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}
+label.row input{width:18px;height:18px;accent-color:var(--accent);flex:none;margin:0}
+label.row svg{flex:none}
+.bar{width:22px;height:5px;border-radius:3px;flex:none}
+.n{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.status{font-size:13px;color:var(--mute);min-height:1.4em}
+.status.err{color:var(--red)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.note a{color:inherit}
+.pk span{display:inline-block;transform:translate(-50%,-50%);min-width:22px;padding:2px 5px;border-radius:5px;border:1.5px solid #fff;color:#fff;font:700 11px/1.2 Archivo,system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}
+.src summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
+[hidden]{display:none!important}
+button.tog{position:absolute;right:12px;top:66px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer}
+.panel.min .body{display:none}.panel.min{padding-bottom:10px}
+#modes{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+#modes label.row{gap:6px;font-size:14px;min-height:32px;white-space:nowrap}
+#modes label.row svg{width:24px}
+#modes .n{font-weight:400;color:var(--mute);font-size:13px}
+.q{width:100%;min-height:40px;font:16px Archivo,system-ui;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:6px 0 2px}
+.q:focus-visible,button.tog:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tiles{filter:saturate(.35) brightness(.95)}.tiles.dark{filter:invert(1) hue-rotate(180deg) brightness(.8) saturate(.3)}
+.leaflet-popup-content{font:14px/1.4 Archivo,system-ui;margin:10px 12px}
+.leaflet-popup-content b{font-size:15px}
+.late{color:var(--red);font-weight:600}
+@media(max-width:600px){
+ .panel{top:auto;bottom:0;left:0;right:0;width:auto;border-radius:14px 14px 0 0;max-height:46%}
+ h1{font-size:22px}
+}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Karte Hamburg"></div>
+<aside class="panel" id="panel">
+ <nav class="pnav" aria-label="Seiten"><a href="index.html" aria-current="page">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="route.html">Route</a></nav>
+ <button class="tog" id="tog" type="button" aria-expanded="true">Einklappen</button>
+ <h1>Hamburg live</h1>
+ <p class="sub">Busse, Bahnen, Fähren, Sharing und Verkehrslage</p>
+ <div class="body">
+  <div class="status" id="status">Lade Daten …</div>
+  <input class="q" id="lineQ" type="search" placeholder="Linien filtern, z. B. U3, X22, 5" aria-label="Linien filtern" autocomplete="off">
+  <div class="grp"><h2>Öffentlicher Verkehr</h2><div id="modes"></div>
+   <label class="row"><input type="checkbox" id="markLate"> Verspätete hervorheben (ab 3 min) <span class="n" id="lateN"></span></label></div>
+  <div class="grp"><h2>Verkehrslage (Straße)</h2>
+   <label class="row"><input type="checkbox" id="trafficOn"> Verkehrslage anzeigen <span class="n" id="trafficN"></span></label>
+   <div id="tlegend"></div>
+   <label class="row"><input type="checkbox" id="onlyJam" checked> Nur dichten bis gestauten Verkehr</label>
+   <label class="row"><input type="checkbox" id="rwOn"> Baustellen <span class="n" id="rwN"></span></label>
+   <label class="row"><input type="checkbox" id="evOn" checked> Fußballspiele (14 Tage) <span class="n" id="evN"></span></label>
+  </div>
+  <div class="grp"><h2>Sharing</h2>
+   <label class="row"><input type="checkbox" id="rentOn"> Leihautos und -räder <span class="n" id="rentN"></span></label>
+   <label class="row"><input type="checkbox" id="parkOn"> Parkhäuser, freie Plätze <span class="n" id="parkN"></span></label>
+  </div>
+  <p class="note">Positionen der Fahrzeuge sind aus Fahrplan und Echtzeit-Verspätungen berechnet, nicht per GPS gemessen. Daten: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (DELFI), <a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a> (FHH, INRIX), Karte © OpenFreeMap, OpenMapTiles, OpenStreetMap.</p>
+  <details class="src"><summary>Quellen und Lizenzen</summary><ul><li>Busse und Bahnen, Leihfahrzeuge: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit über MOTIS; <a href="https://transitous.org/sources/" target="_blank" rel="noopener">alle Quellen</a></li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li><li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li></ul></details>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+ </div>
+</aside>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/leaflet-maplibre-gl.js"></script>
+<script src="basemap.js"></script>
+<script src="vehicles.js"></script>
+<script src="roadworks.js"></script>
+<script src="events.js"></script>
+<script>
+{
+const TR='https://api.transitous.org/api/v1';
+const VL='https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items';
+const JAM={fliessend:['Fließend','#5fae6a',1.5],dicht:['Dicht','#f39200',3],'zäh':['Zäh','#e4002b',4],gestaut:['Gestaut','#7a0019',5]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
+const map=L.map('map',{preferCanvas:true,zoomControl:false}).setView([53.5511,9.9937],14);
+L.control.zoom({position:'topright'}).addTo(map);
+HHBase(map,{dark});
+map.createPane('traffic').style.zIndex=350;
+const rend=L.canvas({padding:.3}),trend=L.canvas({padding:.3,pane:'traffic'});
+const trafficLayer=L.layerGroup().addTo(map), rentLayer=L.layerGroup(), parkLayer=L.layerGroup();
+
+let lineSet=null,lineT=null;
+const V=HHVehicles(map,{dark,wide:()=>!!lineSet,filter:s=>shown.has(s.cat)&&(!lineSet||lineSet.has(String(s.line).toUpperCase())),markLate:()=>$('markLate').checked,
+ onStatus:(t,e)=>status(t,e),onCounts:(cnt,lateN)=>{$('lateN').textContent=lateN||'';
+  for(const[kk]of CATS){$('n-'+kk).textContent=cnt[kk];const el=document.querySelector(`#modes [data-m="${kk}"]`);el.style.display=cnt[kk]||['U','S','M','X','B','F'].includes(kk)?'':'none'}}});
+const{CATS,CAT,icon}=V,drawVehicles=V.draw;
+const shown=new Set(CATS.map(c=>c[0]));
+$('modes').innerHTML=CATS.map(([k])=>{const c=CAT[k];return`<label class="row" data-m="${k}"><input type="checkbox" checked value="${k}">${icon(c)}${esc(c.name)}<span class="n" id="n-${k}">0</span></label>`}).join('');
+$('modes').addEventListener('change',e=>{e.target.checked?shown.add(e.target.value):shown.delete(e.target.value);drawVehicles()});
+$('tlegend').innerHTML=Object.values(JAM).map(([n,c])=>`<div class="row" style="min-height:24px;display:flex;gap:10px;align-items:center;font-size:14px"><span class="bar" style="background:${c}"></span>${n}<span class="n" data-j="${n}"></span></div>`).join('');
+$('tog').onclick=()=>{const m=$('panel').classList.toggle('min');$('tog').textContent=m?'Filter':'Einklappen';$('tog').setAttribute('aria-expanded',String(!m))};
+if(innerWidth<=600)$('tog').click();
+$('lineQ').addEventListener('input',e=>{const v=e.target.value.split(/[,\s]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);lineSet=v.length?new Set(v):null;drawVehicles();
+ clearTimeout(lineT);if(!lineSet){V.load();return}
+ // in ganz Hamburg suchen und auf die gefundenen Fahrzeuge zoomen
+ lineT=setTimeout(async()=>{status('Suche '+[...lineSet].join(', ')+' in ganz Hamburg …');await V.load();if(!lineSet)return;
+  const ps=V.positions(s=>shown.has(s.cat)&&lineSet.has(String(s.line).toUpperCase())),names=[...lineSet].join(', ');
+  if(!ps.length){status(`${names}: gerade keine Fahrt unterwegs`);return}
+  status(`${names}: ${ps.length} ${ps.length===1?'Fahrzeug':'Fahrzeuge'} unterwegs`);
+  map.fitBounds(L.latLngBounds(ps.map(p=>p.ll)),{paddingTopLeft:[innerWidth>700?440:30,40],paddingBottomRight:[40,40],maxZoom:15})},350)});
+$('markLate').onchange=()=>drawVehicles();
+const status=(t,err)=>{const s=$('status');s.textContent=t;s.classList.toggle('err',!!err)};
+
+// ---- Verkehrslage
+let traffic=[];
+async function loadTraffic(){
+ if(!$('trafficOn').checked)return;
+ const b=map.getBounds().pad(.1);
+ try{
+  const r=await fetch(`${VL}?f=json&limit=10000&bbox=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`);if(!r.ok)throw new Error(r.status);
+  traffic=(await r.json()).features||[];drawTraffic();
+ }catch(e){status('Verkehrslage nicht erreichbar ('+e.message+')',true)}
+}
+function drawTraffic(){
+ trafficLayer.clearLayers();if(!$('trafficOn').checked){$('trafficN').textContent='';return}
+ const only=$('onlyJam').checked,cnt={};
+ for(const f of traffic){const k=f.properties?.zustandsklasse,j=JAM[k];if(!j)continue;cnt[j[0]]=(cnt[j[0]]||0)+1;
+  if(only&&k==='fliessend')continue;
+  const g=f.geometry,lines=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+  for(const c of lines)L.polyline(c.map(p=>[p[1],p[0]]),{renderer:trend,pane:'traffic',color:j[1],weight:j[2],opacity:k==='fliessend'?.4:.85,interactive:false}).addTo(trafficLayer)}
+ const ts=traffic[0]?.properties?.zeitstempel;
+ $('trafficN').textContent=ts?new Date(ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
+ for(const el of document.querySelectorAll('[data-j]'))el.textContent=cnt[el.dataset.j]||0;
+}
+$('trafficOn').onchange=()=>{traffic.length?drawTraffic():loadTraffic()};
+$('onlyJam').onchange=drawTraffic;
+const tvis=()=>{const on=$('trafficOn').checked;$('tlegend').hidden=!on;$('onlyJam').closest('label').hidden=!on};tvis();$('trafficOn').addEventListener('change',tvis);
+
+// ---- Sharing (Transitous rentals)
+async function loadRentals(){
+ if(!$('rentOn').checked)return;
+ const b=map.getBounds();
+ try{
+  const r=await fetch(`${TR}/rentals?min=${b.getSouth()},${b.getWest()}&max=${b.getNorth()},${b.getEast()}`);if(!r.ok)throw new Error(r.status);
+  const d=await r.json();rentLayer.clearLayers();
+  const prov=Object.fromEntries((d.providers||[]).map(p=>[p.id,p.name]));
+  for(const v of d.vehicles||[]){if(v.isDisabled)continue;
+   L.circleMarker([v.lat,v.lon],{renderer:rend,radius:4,weight:1,color:'#fff',fillColor:v.formFactor==='CAR'?'#6b4fd8':'#d8a000',fillOpacity:.9})
+    .bindPopup(`<b>${esc(prov[v.providerId]||v.providerId)}</b><br>${esc(v.formFactor)}${v.isReserved?' · reserviert':''}`).addTo(rentLayer)}
+  $('rentN').textContent=(d.vehicles||[]).length;
+ }catch(e){status('Sharing-Daten nicht erreichbar ('+e.message+')',true)}
+}
+// ---- Baustellen
+const RW=HHRoadworks(map,{onCount:(n,src)=>{$('rwN').textContent=n==null?'':n;$('rwN').title=src||''},onError:m=>status(m,true)});
+$('rwOn').onchange=e=>RW.setOn(e.target.checked);
+const EV=HHEvents.layer(map,{onCount:n=>$('evN').textContent=n==null?'':n});EV.setOn(true);
+$('evOn').onchange=e=>EV.setOn(e.target.checked);
+
+// ---- Parkhäuser (Stadt Hamburg, live)
+async function loadParking(){
+ if(!$('parkOn').checked)return;
+ try{
+  const r=await fetch('https://api.hamburg.de/datasets/v1/parkhaeuser/collections/parkhaeuser/items?f=json&limit=1000');if(!r.ok)throw new Error(r.status);
+  const d=await r.json();parkLayer.clearLayers();let n=0,free=0;const now=Date.now();
+  for(const f of d.features){const p=f.properties,c=f.geometry?.coordinates;if(!c)continue;
+   const m=/(\d+)\.(\d+)\.(\d+), (\d+):(\d+)/.exec(p.received||''),t=m?new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]).getTime():null,fresh=t&&now-t<20*60e3;
+   const has=p.frei!=null&&p.gesamt,occ=has?100-p.frei/p.gesamt*100:null;
+   const col=!has?'#7f8791':!fresh?'#a8b0b9':occ>=90?'#e4002b':occ>=70?'#f39200':'#2ea836';
+   if(has&&fresh){n++;free+=p.frei}
+   L.marker([c[1],c[0]],{icon:L.divIcon({className:'pk',html:`<span style="background:${col}${has&&fresh?'':';opacity:.75'}">${has?(fresh?p.frei:'P'):'P'}</span>`,iconSize:null}),keyboard:false})
+    .bindPopup(`<b>${esc(p.name)}</b><br>`+(has?`${p.frei} von ${p.gesamt} Plätzen frei (${Math.round(occ)} % belegt)<br><span style="opacity:.7">Stand ${esc(p.received)}${fresh?'':' – veraltet'}</span>`:'meldet keine Belegung')+
+     (p.preise?`<br><span style="font-size:12px;white-space:pre-line">${esc(p.preise)}</span>`:'')+(p.einfahrtshoehe_in_meter?`<br>Einfahrtshöhe ${p.einfahrtshoehe_in_meter} m`:'')).addTo(parkLayer)}
+  $('parkN').textContent=`${free} frei in ${n}`;
+ }catch(e){status('Parkhaus-Daten nicht erreichbar ('+e.message+')',true)}
+}
+$('parkOn').onchange=e=>{if(e.target.checked){parkLayer.addTo(map);loadParking()}else{map.removeLayer(parkLayer);$('parkN').textContent=''}};
+setInterval(loadParking,2*60e3);
+
+$('rentOn').onchange=e=>{if(e.target.checked){rentLayer.addTo(map);loadRentals()}else{map.removeLayer(rentLayer);$('rentN').textContent=''}};
+
+// ---- Takt
+let mt;map.on('moveend',()=>{clearTimeout(mt);mt=setTimeout(()=>{loadTraffic();loadRentals()},400)});
+loadTraffic();
+setInterval(loadTraffic,5*60e3);setInterval(loadRentals,2*60e3);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+"""Wertet ./data/ aus und schreibt data/heatmap.json für heatmap.html.
+
+  python aggregate.py
+
+Zellen: Wetter (trocken/nass/schnee/hitze) x Tageszeit (früh/tag/abend/nacht) x Tagtyp (werktag/ferien/wochenende).
+"ferien" = Werktag in den Hamburger Schulferien; Feiertage zählen wie Wochenende.
+Rad-Teil: Dauerzählstelle Gurlittinsel (stündlich seit 2014) + DWD-Wetter, wird einmal geladen und gecacht.
+"""
+import csv, glob, gzip, io, json, os, urllib.request, datetime as dt
+from collections import defaultdict
+from zoneinfo import ZoneInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, "data")
+TZ = ZoneInfo("Europe/Berlin")
+UA = {"User-Agent": "staucast/1.0 (+https://staucast.de; non-commercial)"}
+WET = {"rain", "sleet", "snow", "hail", "thunderstorm"}
+SNOW = {"snow", "sleet"}
+HOT = 28.0  # ab 28 °C zählt es als Hitze
+TB = ["frueh", "tag", "abend", "nacht"]
+DT = ["werktag", "ferien", "wochenende"]
+WX = ["trocken", "nass", "schnee", "hitze"]
+CELLS = [(w, t, d) for w in WX for t in TB for d in DT]
+CI = {c: i for i, c in enumerate(CELLS)}
+
+
+def get(url, timeout=120):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+        return r.read()
+
+
+def jl(pattern):
+    """Liest Zeilen aus allen passenden Dateien, auch gepackten (.gz, siehe pflege.py)."""
+    files = glob.glob(os.path.join(DATA, pattern)) + glob.glob(os.path.join(DATA, pattern + ".gz"))
+    for p in sorted(files):
+        with (gzip.open(p, "rt", encoding="utf-8") if p.endswith(".gz") else open(p, encoding="utf-8")) as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        yield json.loads(line)
+                    except json.JSONDecodeError:
+                        pass  # halb geschriebene letzte Zeile
+
+
+def ts(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def classify(precip, cond, temp):
+    """Schnee/Glätte: Schnee, Schneeregen oder Niederschlag bei höchstens 1 °C. Nass: sonstiger Niederschlag.
+    Hitze: trocken und ab 28 °C. Sonst trocken."""
+    wet = (precip or 0) >= 0.1 or cond in WET
+    if cond in SNOW or (wet and temp is not None and temp <= 1):
+        return "schnee"
+    if wet:
+        return "nass"
+    if temp is not None and temp >= HOT:
+        return "hitze"
+    return "trocken"
+
+
+def wxclass(w):
+    return classify(w.get("precipitation_60"), w.get("condition"), w.get("temperature"))
+
+
+def is_wet(w):
+    return wxclass(w) in ("nass", "schnee")
+
+
+def tbucket(t):
+    h = t.astimezone(TZ).hour
+    return "frueh" if 6 <= h < 9 else "tag" if 9 <= h < 15 else "abend" if 15 <= h < 19 else "nacht"
+
+
+# ---------- Feiertage und Schulferien (InfraNode, gemeinfrei). Die Quelle liefert nur das laufende Jahr,
+# daher wird jedes Jahr in data/ferien.json aufgehoben.
+def load_ferien():
+    p = os.path.join(DATA, "ferien.json")
+    fe = {}
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            fe = json.load(f)
+    if fe.get("checked") != str(dt.date.today()):
+        try:
+            d = json.loads(get("https://infranode.dev/api/v1/cities/hamburg/holidays", 60))["data"]["payload"]
+            fe.setdefault("years", {})[str(d["year"])] = {"holidays": d["holidays"], "school": d["school_holidays"]}
+            fe["checked"] = str(dt.date.today())
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(fe, f, ensure_ascii=False)
+        except Exception as e:
+            print("Ferien nicht abrufbar:", e)
+    hol, school = set(), set()
+    for y in fe.get("years", {}).values():
+        hol |= {h["date"] for h in y["holidays"]}
+        for s in y["school"]:
+            a, b = dt.date.fromisoformat(s["start"]), dt.date.fromisoformat(s["end"])
+            while a <= b:
+                school.add(str(a))
+                a += dt.timedelta(days=1)
+    return hol, school, sorted(fe.get("years", {}))
+
+
+HOL, SCHOOL, FERIEN_YEARS = load_ferien()
+
+
+def dtype(t):
+    d = t.astimezone(TZ)
+    if d.weekday() >= 5 or str(d.date()) in HOL:
+        return "wochenende"
+    return "ferien" if str(d.date()) in SCHOOL else "werktag"
+
+
+# ---------- Wetter-Zeitreihe aus dem Sammler
+weather = sorted(((ts(w["t"]), w) for w in jl("weather*.jsonl")), key=lambda x: x[0])
+
+
+def wx_at(t):
+    """Wetter der nächstgelegenen Messung (max. 20 min Abstand)."""
+    lo, hi = 0, len(weather) - 1
+    if hi < 0:
+        return None
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if weather[mid][0] < t:
+            lo = mid + 1
+        else:
+            hi = mid
+    best = min((weather[i] for i in (lo - 1, lo) if 0 <= i < len(weather)), key=lambda x: abs((x[0] - t).total_seconds()))
+    return best[1] if abs((best[0] - t).total_seconds()) <= 1200 else None
+
+
+def cell(t):
+    w = wx_at(t)
+    if w is None:
+        return None
+    return CI[(wxclass(w), tbucket(t), dtype(t))]
+
+
+# ---------- Stau
+snaps = [0] * len(CELLS)
+jamsum = [0] * len(CELLS)        # Summe der gestauten Abschnitte (für Netz-Anteil)
+seg_jam = defaultdict(lambda: [0] * len(CELLS))
+seg_heavy = defaultdict(lambda: [0] * len(CELLS))  # zäh/gestaut
+netsize = [0] * len(CELLS)
+for s in jl("traffic-*.jsonl"):
+    c = cell(ts(s["t"]))
+    if c is None:
+        continue
+    snaps[c] += 1
+    netsize[c] += s.get("n", 0)
+    jamsum[c] += len(s["jam"])
+    for sid, k in s["jam"].items():
+        seg_jam[sid][c] += 1
+        if k >= 3:
+            seg_heavy[sid][c] += 1
+
+segments = {}
+p = os.path.join(DATA, "segments.json")
+if os.path.exists(p):
+    with open(p, encoding="utf-8") as f:
+        segments = json.load(f)
+
+def relevant(v):
+    """Nur Abschnitte, die in irgendeiner Zelle mindestens 2 % der Zeit dicht sind (die Karte zeigt weniger ohnehin nicht)."""
+    return any(snaps[i] and v[i] / snaps[i] >= 0.02 for i in range(len(CELLS)))
+
+
+traffic_out = [{"id": sid, "g": segments[sid]["g"], "k": segments[sid].get("k"), "j": v, "h": seg_heavy.get(sid, [0] * len(CELLS))}
+               for sid, v in seg_jam.items() if sid in segments and relevant(v)]
+
+# ---------- Bus
+pair_sum = defaultdict(lambda: [0] * len(CELLS))
+pair_cnt = defaultdict(lambda: [0] * len(CELLS))
+pair_lines = defaultdict(lambda: defaultdict(int))
+bus_tot = [[0, 0] for _ in CELLS]
+# Pünktlichkeit je Linie: Messungen, Summe Verspätung (s), davon ≥ 3 min verspätet, Summe Zeitverlust (s)
+LATE = 180
+line_n = defaultdict(lambda: [0] * len(CELLS))
+line_d = defaultdict(lambda: [0] * len(CELLS))
+line_late = defaultdict(lambda: [0] * len(CELLS))
+line_loss = defaultdict(lambda: [0] * len(CELLS))
+line_cat = {}
+for b in jl("bus-*.jsonl"):
+    c = cell(ts(b["t"]))
+    if c is None:
+        continue
+    for key, line, cat, loss, delay, plan in b["r"]:
+        if line and -600 <= delay <= 3600:  # Verspätung an der Abfahrt; Ausreißer (Datenfehler) weg
+            line_n[line][c] += 1
+            line_d[line][c] += delay
+            line_late[line][c] += delay >= LATE
+            line_loss[line][c] += max(-300, min(600, loss))
+            line_cat[line] = cat
+        if plan <= 0 or plan > 900 or abs(loss) > 900:  # Ausreißer und Überlandabschnitte
+            continue
+        pair_sum[key][c] += loss
+        pair_cnt[key][c] += 1
+        pair_lines[key][line] += 1
+        bus_tot[c][0] += loss
+        bus_tot[c][1] += 1
+
+pairs = {}
+p = os.path.join(DATA, "pairs.json")
+if os.path.exists(p):
+    with open(p, encoding="utf-8") as f:
+        pairs = json.load(f)
+bus_out = []
+for key, cnt in pair_cnt.items():
+    if key not in pairs or sum(cnt) < 1:
+        continue
+    pr = pairs[key]
+    top = sorted(pair_lines[key].items(), key=lambda x: -x[1])[:4]
+    bus_out.append({"a": pr["a"], "b": pr["b"], "g": pr["g"], "l": [l for l, _ in top], "s": pair_sum[key], "c": cnt})
+
+# ---------- Parkhäuser: Auslastung in % je Parkhaus und Zelle
+park_s = defaultdict(lambda: [0.0] * len(CELLS))
+park_c = defaultdict(lambda: [0] * len(CELLS))
+park_tot = [[0.0, 0] for _ in CELLS]
+for r in jl("parking-*.jsonl"):
+    c = cell(ts(r["t"]))
+    if c is None:
+        continue
+    for pid, (free, total) in r["p"].items():
+        if not total:
+            continue
+        occ = max(0.0, min(100.0, (1 - free / total) * 100))
+        park_s[pid][c] += occ
+        park_c[pid][c] += 1
+        park_tot[c][0] += occ
+        park_tot[c][1] += 1
+parks = {}
+p = os.path.join(DATA, "parking.json")
+if os.path.exists(p):
+    with open(p, encoding="utf-8") as f:
+        parks = json.load(f)
+park_out = [{"id": pid, "name": parks[pid]["name"], "ll": parks[pid]["ll"], "total": parks[pid].get("total"),
+             "s": [round(x, 1) for x in park_s[pid]], "c": park_c[pid]} for pid in park_c if pid in parks]
+
+# ---------- Rad + DWD-Wetter (Historie, gecacht)
+def bikes():
+    cache = os.path.join(DATA, "bikes_cache.json")
+    today = dt.date.today()
+    if os.path.exists(cache):
+        with open(cache, encoding="utf-8") as f:
+            c = json.load(f)
+        if c.get("built") == str(today):
+            return c
+    raw = get("https://www.daten-hamburg.de/transport_verkehr/dauerzaehlstellen_rad/export_radverkehr_100031011.csv").decode("utf-8-sig", "replace")
+    counts = {}
+    start = today - dt.timedelta(days=730)
+    for row in csv.reader(io.StringIO(raw), delimiter=";"):
+        if len(row) < 3 or not row[0][:2].isdigit():
+            continue
+        try:
+            d = dt.datetime.strptime(row[0] + " " + row[1].replace(" Uhr", ""), "%d.%m.%Y %H:%M")
+            n = int(row[2])
+        except ValueError:
+            continue
+        if d.date() >= start:
+            counts[d.strftime("%Y-%m-%dT%H")] = n
+    # DWD-Stundenwerte über Bright Sky, in Monatsstücken
+    wx = {}
+    m = dt.date(start.year, start.month, 1)
+    while m <= today:
+        nxt = dt.date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+        try:
+            d = json.loads(get(f"https://api.brightsky.dev/weather?lat=53.55&lon=9.99&date={m}&last_date={nxt}&tz=Europe/Berlin"))
+            for w in d.get("weather", []):
+                wx[w["timestamp"][:13]] = [w.get("precipitation") or 0, w.get("temperature"), w.get("condition")]
+        except Exception as e:
+            print("Wetter-Historie", m, "fehlt:", e)
+        m = nxt
+    c = {"built": str(today), "counts": counts, "wx": wx}
+    with open(cache, "w", encoding="utf-8") as f:
+        json.dump(c, f)
+    return c
+
+
+def bike_stats():
+    c = bikes()
+    acc = {f"{d}_{w}": [[0, 0] for _ in range(24)] for d in ("werktag", "wochenende") for w in WX}
+    temp = defaultdict(lambda: [0, 0])
+    days = {w: set() for w in WX}
+    # fairer Vergleich: Schnee gegen trockene kalte Stunden (bis 3 °C), Hitze gegen trockene warme (20 bis 28 °C),
+    # jeweils werktags 7–19 Uhr; sonst vergleicht man Winter mit Sommer
+    ref = {k: [0, 0] for k in ("schnee", "kalt", "hitze", "warm")}
+    for k, n in c["counts"].items():
+        w = c["wx"].get(k)
+        if not w:
+            continue
+        t = dt.datetime.strptime(k, "%Y-%m-%dT%H")
+        cls = classify(w[0], w[2], w[1])
+        dty = "wochenende" if t.weekday() >= 5 else "werktag"
+        a = acc[f"{dty}_{cls}"][t.hour]
+        a[0] += n
+        a[1] += 1
+        days[cls].add(k[:10])
+        if dty == "werktag" and 7 <= t.hour < 19 and w[1] is not None:
+            r = "schnee" if cls == "schnee" else "hitze" if cls == "hitze" else "kalt" if cls == "trocken" and w[1] <= 3 else "warm" if cls == "trocken" and w[1] >= 20 else None
+            if r:
+                ref[r][0] += n
+                ref[r][1] += 1
+        if dty == "werktag" and 7 <= t.hour < 19 and w[1] is not None and cls in ("trocken", "hitze"):
+            b = temp[int((w[1] + 10) // 5) * 5 - 10]
+            b[0] += n
+            b[1] += 1
+    out = {k: [round(s / c_, 1) if c_ else None for s, c_ in v] for k, v in acc.items()}
+    out["temp"] = sorted([[t, round(s / n, 1), n] for t, (s, n) in temp.items() if n >= 20])
+    out["hours"] = {k: sum(c_ for _, c_ in v) for k, v in acc.items()}
+    out["days"] = {k: len(v) for k, v in days.items()}
+    out["ref"] = {k: [round(s_ / c_, 1) if c_ else None, c_] for k, (s_, c_) in ref.items()}
+    out["from"] = min(c["counts"]) [:10] if c["counts"] else None
+    out["to"] = max(c["counts"])[:10] if c["counts"] else None
+    out["station"] = "Gurlittinsel (Alster, St. Georg)"
+    return out
+
+
+# Unfallatlas: einmal im Monat nachsehen, ob ein neues Jahr dazugekommen ist (erscheint meist im Juli)
+_u = os.path.join(DATA, "unfaelle.json")
+if not os.path.exists(_u) or (dt.datetime.now().timestamp() - os.path.getmtime(_u)) > 30 * 86400:
+    try:
+        import unfaelle
+        unfaelle.main()
+    except Exception as e:
+        print("Unfalldaten fehlen:", e)
+
+try:
+    bike = bike_stats()
+except Exception as e:
+    print("Rad-Daten fehlen:", e)
+    bike = None
+
+# ---------- Baustellen: Zeitverlust der Busabschnitte in der Nähe (bis 150 m) gegenüber allen anderen
+# Grobe Schätzung aus dem Querschnitt. Genauer wird es später mit Vorher/Nachher, wenn eine Baustelle
+# beginnt oder endet; dafür sichert der Sammler die Baustellen täglich (data/baustellen/).
+def roadworks_effect():
+    import math, re as _re
+    files = sorted(glob.glob(os.path.join(DATA, "baustellen", "*.json")))
+    if not files:
+        return None
+    with open(files[-1], encoding="utf-8") as f:
+        snap = json.load(f)
+    today = dt.datetime.now(TZ).date()
+
+    def day(s):
+        m = _re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", s or "")
+        return dt.date(int(m[3]), int(m[2]), int(m[1])) if m else None
+    act = [r for r in snap["items"] if (day(r.get("start")) or today) <= today <= (day(r.get("end")) or today)]
+    G = 0.002  # Raster ~200 m, damit nicht jede Baustelle gegen jeden Abschnitt gerechnet wird
+    grid = defaultdict(list)
+    for i, r in enumerate(act):
+        grid[(round(r["lat"] / G), round(r["lon"] / G))].append(i)
+
+    def dist(a, b):
+        k = math.cos(math.radians(a[0]))
+        return math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * k)
+    near_s, near_n, far_s, far_n = defaultdict(float), defaultdict(int), 0.0, 0
+    near_l = defaultdict(lambda: defaultdict(int))
+    for p in bus_out:
+        s, n = sum(p["s"]), sum(p["c"])
+        if n < 5:
+            continue
+        hit = set()
+        for q in p["g"][::3] + [p["g"][-1]]:
+            gy, gx = round(q[0] / G), round(q[1] / G)
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    for i in grid.get((gy + dy, gx + dx), ()):
+                        if i not in hit and dist(q, (act[i]["lat"], act[i]["lon"])) < 150:
+                            hit.add(i)
+        if not hit:
+            far_s += s; far_n += n
+        for i in hit:
+            near_s[i] += s; near_n[i] += n
+            for l in p["l"]:
+                near_l[i][l] += n
+    far = far_s / far_n if far_n else 0
+    items = []
+    for i, n in near_n.items():
+        r = act[i]
+        items.append({"t": r.get("title"), "ll": [r["lat"], r["lon"]], "end": r.get("end"), "o": r.get("oepnv"),
+                      "loss": round(near_s[i] / n, 1), "n": n, "lines": [l for l, _ in sorted(near_l[i].items(), key=lambda x: -x[1])[:8]]})
+    allnear = sum(near_n.values())
+    return {"day": snap["day"], "source": snap["source"], "active": len(act), "far": round(far, 1),
+            "near": round(sum(near_s.values()) / allnear, 1) if allnear else None, "items": items}
+
+
+try:
+    roadworks = roadworks_effect()
+except Exception as e:
+    print("Baustellen-Auswertung fehlgeschlagen:", e)
+    roadworks = None
+
+def trim(a):
+    a = list(a)
+    while a and not a[-1]:
+        a.pop()
+    return a
+
+
+for x in traffic_out:
+    x["j"], x["h"] = trim(x["j"]), trim(x["h"])
+for x in bus_out:
+    x["s"], x["c"] = trim(x["s"]), trim(x["c"])
+for x in park_out:
+    x["s"], x["c"] = trim(x["s"]), trim(x["c"])
+
+first = weather[0][0].isoformat() if weather else None
+last = weather[-1][0].isoformat() if weather else None
+out = {
+    "built": dt.datetime.now(TZ).isoformat(timespec="minutes"),
+    "cells": [list(c) for c in CELLS],
+    "range": [first, last],
+    "snaps": snaps, "netsize": netsize, "jamsum": jamsum, "bus": bus_tot,
+    "traffic": traffic_out, "pairs": bus_out, "bike": bike,
+    "lines": [{"l": l, "k": line_cat.get(l), "n": trim(line_n[l]), "d": trim(line_d[l]), "x": trim(line_late[l]), "v": trim(line_loss[l])} for l in line_n],
+    "roadworks": roadworks,
+    "parking": park_out, "parktot": [[round(a, 1), n] for a, n in park_tot], "ferien_years": FERIEN_YEARS, "holidays": sorted(HOL), "school": sorted(SCHOOL),
+    "wxcount": {k: sum(1 for _, w in weather if wxclass(w) == k) for k in WX},
+}
+# erst in eine Zwischendatei, dann austauschen: die Seite liest nie eine halb geschriebene Datei
+_p = os.path.join(DATA, "heatmap.json")
+with open(_p + ".tmp", "w", encoding="utf-8") as f:
+    json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+os.replace(_p + ".tmp", _p)
+print(f"heatmap.json: {sum(snaps)} Stau-Abfragen, {len(traffic_out)} Stau-Abschnitte, {len(bus_out)} Bus-Abschnitte, "
+      f"{sum(n for _, n in bus_tot)} Bus-Messungen, {len(park_out)} Parkhäuser, Wetter: {out['wxcount']}, Rad: {'ja' if bike else 'nein'}")

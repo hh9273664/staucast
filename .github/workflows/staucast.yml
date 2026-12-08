@@ -1,0 +1,97 @@
+# Staucast auf GitHub: sammelt alle 10 Minuten Verkehrsdaten, wertet etwa stündlich aus und veröffentlicht die Seiten.
+# Rohdaten liegen im Zweig "daten" (immer nur ein Stand, damit das Repository klein bleibt),
+# die Webseite geht über GitHub Pages raus (Einstellungen → Pages → Quelle: GitHub Actions).
+name: Staucast
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # GitHub startet geplante Läufe teils mit Verspätung
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: staucast
+  cancel-in-progress: false
+
+jobs:
+  sammeln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      neu: ${{ steps.auswerten.outputs.neu }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Datenstand holen (Zweig "daten")
+        run: |
+          git config --global user.name "staucast-bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin daten >/dev/null; then
+            git fetch --depth 1 origin daten
+            git worktree add --detach data FETCH_HEAD
+          else
+            git worktree add --orphan -b daten-start data
+          fi
+
+      - name: Eine Runde sammeln
+        env:
+          STAUCAST_PARTS: "1"
+        run: python collector.py --once
+
+      - name: Abgeschlossene Tage packen
+        run: python pflege.py
+
+      - name: Auswerten (etwa stündlich und bei jeder Änderung am Code)
+        id: auswerten
+        run: |
+          now=$(date +%s); last=$(cat data/.auswertung 2>/dev/null || echo 0)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ $((now - last)) -ge 3300 ]; then
+            python aggregate.py
+            echo "$now" > data/.auswertung
+            echo "neu=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Datenstand sichern
+        run: |
+          cd data
+          printf 'heatmap.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
+          git checkout -q --orphan "stand-${{ github.run_id }}"
+          git add -A
+          git commit -q -m "Datenstand $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f origin HEAD:refs/heads/daten
+
+      - name: Webseite zusammenstellen
+        if: steps.auswerten.outputs.neu == 'true'
+        run: |
+          mkdir -p _site/data
+          cp *.html *.js *.css _site/
+          cp -r vendor _site/
+          [ -f CNAME ] && cp CNAME _site/ || true
+          cp data/heatmap.json _site/data/
+          [ -f data/unfaelle.json ] && cp data/unfaelle.json _site/data/ || true
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.auswerten.outputs.neu == 'true'
+        with:
+          path: _site
+
+  veroeffentlichen:
+    needs: sammeln
+    if: needs.sammeln.outputs.neu == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

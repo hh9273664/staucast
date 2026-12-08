@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staucast – Route bei jedem Wetter</title>
+<meta name="description" content="Staucast: Bahn, Bus, Rad oder Auto in Hamburg – welche Route ist bei Regen schneller? Mit Wettervorhersage und gemessenen Verspätungen.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="vendor/fonts/archivo.css">
+<style>
+/* VOICE: nüchterner Ratgeber – "bei diesem Wetter, zu dieser Zeit, nimm das".
+   Gleiche Bildsprache wie Live-Karte und Heatmap: Nachtgrund, Archivo, Rot als Akzent, Regen-Blau. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#e9edf2);--mute:light-dark(#5b6470,#98a2ae);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(rgba(255,255,255,.96),rgba(18,22,28,.95));--red:#e4002b;--accent:#9b1520;--rain:#2f7fd8;--dry:#f39200;--ok:#2ea836}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#0e1116}
+.panel{position:fixed;z-index:500;top:14px;left:14px;width:400px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+h1{font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 4px;border-top:5px solid var(--accent);padding-top:10px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}.sub a{color:inherit}
+label.f{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
+.inp{position:relative}
+.inp input,input[type=datetime-local]{width:100%;min-height:40px;padding:0 72px 0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:15px Archivo,system-ui}
+.inp .star{position:absolute;right:38px;top:6px;width:28px;height:28px;border-radius:50%;border:none;background:transparent;color:var(--mute);font:18px/1 system-ui;cursor:pointer}.inp .star:hover:not(:disabled){color:#f5b400}.inp .star:disabled{opacity:.3;cursor:default}.inp .star.on{color:#f5b400}
+.favs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.fav{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:16px;overflow:hidden}.fav button{border:none;background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;min-height:30px;cursor:pointer}.fav .use{padding:0 4px 0 10px}.fav .use::before{content:'★ ';color:#f5b400}.fav .del{padding:0 9px 0 5px;color:var(--mute)}.fav .del:hover{color:var(--red)}.fav:hover{border-color:var(--mute)}
+.savebox{display:flex;gap:6px;margin:8px 0 0}.savebox input{flex:1;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:15px Archivo,system-ui}.savebox button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer}.savebox button.ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.swap{float:right;border:none;background:transparent;color:var(--mute);font:600 12px Archivo,system-ui;cursor:pointer;padding:0}.swap:hover{color:var(--ink)}
+.inp .pin{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:50%;border:none;color:#fff;font:700 13px Archivo;cursor:default}
+.sugg{position:absolute;left:0;right:0;top:42px;z-index:10;list-style:none;margin:0;padding:4px 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.sugg li{padding:7px 10px;cursor:pointer;font-size:14px}.sugg li:hover,.sugg li[aria-selected=true]{background:light-dark(#f1f3f6,#1b2330)}
+.sugg li small{color:var(--mute);margin-left:6px}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+.seg{display:flex;gap:4px;margin:4px 0}.seg button{flex:1;min-height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.go{width:100%;min-height:44px;margin:12px 0 4px;border:none;border-radius:8px;background:var(--accent);color:#fff;font:700 15px Archivo,system-ui;cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wx{display:flex;gap:12px;align-items:center;margin:12px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(243,146,0,.35);background:light-dark(#fbf6ee,#1c1914)}
+.wx.wet{border-color:rgba(47,127,216,.4);background:light-dark(#f2f6fb,#141b25)}.wx.snow{border-color:rgba(127,200,232,.6);background:light-dark(#eef8fc,#121d24)}.wx.heat{border-color:rgba(228,0,43,.4);background:light-dark(#fdf1f2,#251416)}
+.wx>b{flex:none;font:800 20px/1.1 Archivo;font-stretch:112%;white-space:nowrap}.wx>span{flex:1;font-size:13px;color:var(--mute)}.wx>span strong{color:var(--ink)}
+.evw{margin:-4px 0 12px;padding:9px 12px;border-radius:10px;border:1px solid rgba(243,146,0,.5);background:light-dark(#fff6e8,#221a0e);font-size:13px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.card{transition:border-color .15s,background .15s}.card:hover{background:light-dark(#f6f7f9,#161b22)}.card[aria-current=true]{border-color:var(--c,var(--ink));background:light-dark(#f6f7f9,#161b22);box-shadow:0 0 0 1px var(--c,var(--ink))}.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card .top{display:flex;align-items:baseline;gap:8px}.card .t{margin-left:auto;font:800 22px/1 Archivo;font-stretch:112%;white-space:nowrap}
+.card h3{margin:0;font-size:15px}.card .legs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px;align-items:center;font-size:12px;color:var(--mute)}
+.lb{display:inline-block;min-width:28px;padding:1px 6px;border-radius:9px;color:#fff;font:700 12px/1.4 Archivo,system-ui;text-align:center}
+.note{font-size:13px;margin:4px 0 0}.note .bad,.note.bad{color:light-dark(#b0001f,#ff6b7d)}.note.mute{color:var(--mute)}
+.best{font-size:11px;font-weight:700;color:#fff;background:var(--ok);border-radius:4px;padding:1px 5px}
+.warn{font-size:12px;color:var(--mute);margin:10px 0 0}
+.tiles{filter:saturate(.3) brightness(.95)}.tiles.dark{filter:invert(1) hue-rotate(180deg) brightness(.75) saturate(.25)}
+.leaflet-popup-content{font:14px/1.4 Archivo,system-ui}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}.src summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:600px){.panel{top:auto;bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:14px 14px 0 0;max-height:60%}}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Karte Hamburg"></div>
+<aside class="panel">
+ <nav class="pnav" aria-label="Seiten"><a href="index.html">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="route.html" aria-current="page">Route</a></nav>
+ <h1>Route bei jedem Wetter</h1>
+ <p class="sub">Bahn, Bus, Rad oder Auto – was ist bei diesem Wetter schneller?</p>
+ <label class="f" for="qA">Von</label>
+ <div class="inp"><input id="qA" autocomplete="off" placeholder="Haltestelle, Ort oder Adresse" role="combobox" aria-expanded="false" aria-controls="sA"><button class="star" type="button" id="stA" aria-label="Start merken" title="Start merken" disabled>☆</button><button class="pin" style="background:#2ea836" tabindex="-1" aria-hidden="true">A</button><ul class="sugg" id="sA" role="listbox" hidden></ul></div>
+ <label class="f" for="qB">Nach <button class="swap" type="button" id="swap">⇅ tauschen</button></label>
+ <div class="inp"><input id="qB" autocomplete="off" placeholder="Haltestelle, Ort oder Adresse" role="combobox" aria-expanded="false" aria-controls="sB"><button class="star" type="button" id="stB" aria-label="Ziel merken" title="Ziel merken" disabled>☆</button><button class="pin" style="background:#e4002b" tabindex="-1" aria-hidden="true">B</button><ul class="sugg" id="sB" role="listbox" hidden></ul></div>
+ <div class="savebox" id="saveBox" hidden><input id="saveName" maxlength="30" aria-label="Name für den Ort" placeholder="Name, z. B. Zuhause"><button class="ok" type="button" id="saveOk">Merken</button><button type="button" id="saveNo">Abbrechen</button></div>
+ <div class="favs" id="favs" aria-label="Gemerkte Orte"></div>
+ <p class="hint">Oder auf die Karte klicken: erster Klick Start, zweiter Ziel. Mit ☆ merkst du dir einen Ort; er bleibt nur in diesem Browser gespeichert.</p>
+ <label class="f" for="when">Abfahrt</label>
+ <input type="datetime-local" id="when">
+ <label class="f">Wetter</label>
+ <div class="seg" id="wxSel" role="group" aria-label="Wetter"><button data-v="auto" aria-pressed="true">Vorhersage</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee</button><button data-v="hitze" aria-pressed="false">Hitze</button></div>
+ <button class="go" id="go" disabled>Routen vergleichen</button>
+ <div id="wxBox"></div>
+ <div id="res"></div>
+ <p class="warn" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Je länger die Aufzeichnung läuft, desto genauer werden die Regen-Angaben.</p>
+ <details class="src"><summary>Quellen und Lizenzen</summary><ul>
+  <li>Bus, Bahn, Rad-Route, Ortssuche: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>); <a href="https://transitous.org/sources/" target="_blank" rel="noopener">alle Quellen</a></li>
+  <li>Auto-Route: ebenfalls <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (MOTIS) auf Daten von OpenStreetMap</li>
+  <li>Wetter: <a href="https://www.dwd.de/DE/service/rechtliche_hinweise/rechtliche_hinweise_node.html" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a></li>
+  <li>Stau: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li>
+  <li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li>
+  <li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li>
+  <li>Unfälle: <a href="https://unfallatlas.statistikportal.de" target="_blank" rel="noopener">Unfallatlas</a>, Statistische Ämter des Bundes und der Länder, <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li>
+  <li>Feiertage und Schulferien: <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a>, gemeinfrei</li>
+  <li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li>
+ </ul></details>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+</aside>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/leaflet-maplibre-gl.js"></script>
+<script src="basemap.js"></script>
+<script src="vehicles.js"></script>
+<script src="roadworks.js"></script>
+<script src="events.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
+const TR='https://api.transitous.org/api/v1',WET=new Set(['rain','sleet','snow','hail','thunderstorm']);
+// Wetterarten wie in der Auswertung: Schnee/Glätte = Schnee, Schneeregen oder Niederschlag bis 1 °C; Hitze = trocken ab 28 °C
+const wxKind=(p,cond,temp)=>{const wet=(p||0)>=.1||WET.has(cond);if(cond==='snow'||cond==='sleet'||(wet&&temp!=null&&temp<=1))return'schnee';if(wet)return'nass';if(temp!=null&&temp>=28)return'hitze';return'trocken'};
+const WXN={trocken:{ic:'☀',name:'Trocken',bei:'bei Trockenheit',cls:''},nass:{ic:'🌧',name:'Regen',bei:'bei Regen',cls:' wet'},schnee:{ic:'❄',name:'Schnee, Glätte',bei:'bei Schnee',cls:' snow'},hitze:{ic:'🔥',name:'Hitze',bei:'bei Hitze',cls:' heat'}};
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+const map=L.map('map',{zoomControl:false}).setView([53.56,10.0],12);
+L.control.zoom({position:'topright'}).addTo(map);
+HHBase(map,{dark});
+const routeLayer=L.layerGroup().addTo(map),pinLayer=L.layerGroup().addTo(map);
+// Fahrzeug-Kategorien und Farben wie auf der Live-Karte (vehicles.js), ohne Live-Fahrzeuge
+const VEH=HHVehicles(map,{});VEH.setOn(false);
+HHRoadworks(map,{});  // nur für das Baustellen-Symbol
+const CATOF=(mode,line)=>{if(mode==='SUBWAY')return'U';if(mode==='METRO'||mode==='SUBURBAN')return'S';if(mode==='FERRY')return'F';if(/RAIL/.test(mode))return'R';
+ if(mode==='BUS'){const l=String(line||'');if(/^X\d/i.test(l))return'X';const n=+l;if(/^\d+$/.test(l)&&n>=1&&n<=27)return'M';if(n>=600&&n<=699)return'N';return'B'}return'O'};
+
+// ---------- Polyline (beliebige Genauigkeit)
+function decode(s,prec=5){const f=10**prec;let i=0,lat=0,lng=0;const out=[];while(i<s.length){for(let w=0;w<2;w++){let sh=0,r=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const v=(r&1)?~(r>>1):(r>>1);w?lng+=v:lat+=v}out.push([lat/f,lng/f])}return out}
+const distM=(a,b)=>{const k=Math.cos(a[0]*Math.PI/180);return Math.hypot((a[0]-b[0])*111320,(a[1]-b[1])*111320*k)};
+
+// ---------- Start/Ziel: Suche und Kartenklick
+const P={A:null,B:null};
+const canGo=()=>{$('go').disabled=!((P.A||$('qA').value.trim().length>=3)&&(P.B||$('qB').value.trim().length>=3))};
+function setPt(k,lat,lon,name){P[k]={lat,lon,name};$('s'+k).hidden=true;$('q'+k).setAttribute('aria-expanded','false');$('q'+k).value=name;drawPins();canGo();starState()}
+// ---------- Gemerkte Orte (nur im Browser, localStorage)
+const FKEY='stauwetter.orte';
+const favs=()=>{try{return JSON.parse(localStorage.getItem(FKEY))||[]}catch(e){return[]}};
+const saveFavs=a=>{try{localStorage.setItem(FKEY,JSON.stringify(a.slice(0,12)))}catch(e){}renderFavs();starState()};
+const isFav=p=>p&&favs().some(f=>Math.abs(f.lat-p.lat)<1e-5&&Math.abs(f.lon-p.lon)<1e-5);
+function starState(){for(const k of['A','B']){const b=$('st'+k);if(!b)continue;b.disabled=!P[k];const on=isFav(P[k]);b.classList.toggle('on',on);b.textContent=on?'★':'☆';b.title=b.ariaLabel=on?'Gemerkt – zum Entfernen klicken':(k==='A'?'Start':'Ziel')+' merken'}}
+let lastK='A',saveK=null;
+function renderFavs(){const a=favs();$('favs').innerHTML=a.map((f,i)=>`<span class="fav"><button type="button" class="use" data-i="${i}" aria-label="${esc(f.name)} als ${lastK==='A'?'Start':'Ziel'} einsetzen">${esc(f.name)}</button><button type="button" class="del" data-i="${i}" aria-label="${esc(f.name)} löschen" title="Löschen">×</button></span>`).join('')}
+$('favs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=favs(),f=a[+b.dataset.i];if(!f)return;
+ if(b.classList.contains('del')){a.splice(+b.dataset.i,1);saveFavs(a);return}
+ const k=lastK;setPt(k,f.lat,f.lon,f.name);if(k==='A'&&!P.B)lastK='B';renderFavs();if(P.A&&P.B)run()});
+for(const k of['A','B']){$('q'+k).addEventListener('focus',()=>{lastK=k;renderFavs()});
+ $('st'+k).addEventListener('click',()=>{const p=P[k];if(!p)return;if(isFav(p)){saveFavs(favs().filter(f=>!(Math.abs(f.lat-p.lat)<1e-5&&Math.abs(f.lon-p.lon)<1e-5)));return}
+  saveK=k;$('saveBox').hidden=false;$('saveName').value=p.name.startsWith('Punkt ')?'':p.name;$('saveName').focus();$('saveName').select()})}
+const doSave=()=>{const p=P[saveK],n=$('saveName').value.trim();if(p&&n){const a=favs().filter(f=>f.name!==n);a.unshift({name:n,lat:p.lat,lon:p.lon});saveFavs(a);setPt(saveK,p.lat,p.lon,n)}$('saveBox').hidden=true};
+$('saveOk').onclick=doSave;$('saveNo').onclick=()=>$('saveBox').hidden=true;
+$('saveName').addEventListener('keydown',e=>{if(e.key==='Enter'){doSave();e.preventDefault()}else if(e.key==='Escape')$('saveBox').hidden=true});
+$('swap').onclick=()=>{const a=P.A,b=P.B,ta=$('qA').value,tb=$('qB').value;P.A=b;P.B=a;$('qA').value=tb;$('qB').value=ta;drawPins();canGo();starState();if(P.A&&P.B&&lastRun)run()};
+
+const HH=x=>x.lat>53.25&&x.lat<53.9&&x.lon>9.6&&x.lon<10.45;
+async function geocode(q){const d=await (await fetch(`${TR}/geocode?text=${encodeURIComponent(q)}&language=de`)).json();return d.filter(HH)}
+function drawPins(){pinLayer.clearLayers();for(const[k,col]of[['A','#2ea836'],['B','#e4002b']])if(P[k])L.marker([P[k].lat,P[k].lon],{draggable:true,icon:L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);width:28px;height:28px;border-radius:50% 50% 50% 0;rotate:-45deg;background:${col};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"><span style="display:block;rotate:45deg;color:#fff;font:700 13px/24px Archivo;text-align:center">${k}</span></div>`,iconSize:[0,0]}),title:k==='A'?'Start':'Ziel'})
+ .on('dragend',e=>{const ll=e.target.getLatLng();setPt(k,ll.lat,ll.lng,`Punkt ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}`)}).addTo(pinLayer)}
+map.on('click',e=>{const k=!P.A?'A':!P.B?'B':'B';setPt(k,e.latlng.lat,e.latlng.lng,`Punkt ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`)});
+for(const k of['A','B']){
+ const inp=$('q'+k),ul=$('s'+k);let t,items=[],sel=-1;
+ const show=v=>{ul.hidden=!v;inp.setAttribute('aria-expanded',String(v))};
+ const render=()=>{ul.innerHTML=items.map((x,i)=>`<li role="option" data-i="${i}" aria-selected="${i===sel}">${esc(x.name)}<small>${esc(x.where)}</small></li>`).join('');show(items.length>0)};
+ inp.addEventListener('input',()=>{clearTimeout(t);if(P[k]&&inp.value!==P[k].name){P[k]=null;drawPins()}canGo();starState();const q=inp.value.trim();if(q.length<3){items=[];render();return}
+  t=setTimeout(async()=>{try{const d=await geocode(q);if(P[k])return;
+   items=d.slice(0,7).map(x=>({name:x.name,lat:x.lat,lon:x.lon,where:x.type==='STOP'?'Haltestelle':(x.areas||[]).map(a=>a.name).filter(Boolean).slice(0,2).join(', ')}));sel=-1;render()}catch(e){}},300)});
+ inp.addEventListener('keydown',e=>{if(ul.hidden)return;if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);render();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);render();e.preventDefault()}
+  else if(e.key==='Enter'&&items[Math.max(0,sel)]){const x=items[Math.max(0,sel)];setPt(k,x.lat,x.lon,x.name);show(false);e.preventDefault()}else if(e.key==='Escape')show(false)});
+ ul.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li)return;const x=items[+li.dataset.i];setPt(k,x.lat,x.lon,x.name);show(false);e.preventDefault()});
+ inp.addEventListener('blur',()=>setTimeout(()=>show(false),150));
+}
+// Abfahrt: jetzt, auf 5 Minuten gerundet
+{const d=new Date(Math.ceil(Date.now()/3e5)*3e5);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());$('when').value=d.toISOString().slice(0,16)}
+renderFavs();starState();
+let wxMode='auto';
+$('wxSel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;wxMode=b.dataset.v;for(const x of $('wxSel').children)x.setAttribute('aria-pressed',String(x===b));if(P.A&&P.B&&lastRun)run()});
+
+// ---------- Eigene Messdaten (Heatmap-Auswertung)
+let D=null,U=null,TIDX=null;
+const dataP=fetch('data/heatmap.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>D=d).catch(()=>null);
+const TB=h=>h>=6&&h<9?'frueh':h>=9&&h<15?'tag':h>=15&&h<19?'abend':'nacht';
+const TBNAME={frueh:'morgens (6–9 Uhr)',tag:'tagsüber (9–15 Uhr)',abend:'im Feierabendverkehr (15–19 Uhr)',nacht:'nachts'};
+function dayType(d){const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ if(d.getDay()===0||d.getDay()===6||(D?.holidays||[]).includes(iso))return'wochenende';return(D?.school||[]).includes(iso)?'ferien':'werktag'}
+const cellsFor=(wx,tb,dt)=>D.cells.map((c,i)=>[c,i]).filter(([c])=>(!wx||c[0]===wx)&&(!tb||c[1]===tb)&&(!dt||c[2]===dt)).map(([,i])=>i);
+const sumI=(a,ix)=>ix.reduce((s,i)=>s+(a[i]||0),0);
+// Verspätung einer Buslinie bei trocken/nass; bei zu wenig Messungen schrittweise gröber (ohne Tageszeit, ohne Tagtyp)
+function lineStat(line,tb,dt,wx='nass'){
+ const l=(D?.lines||[]).find(x=>x.l===line);if(!l)return null;
+ for(const[t,d,lvl]of[[tb,dt,'genau'],[tb,null,'ohne Tagtyp'],[null,dt,'ohne Tageszeit'],[null,null,'alle Zeiten']]){
+  const w=cellsFor(wx,t,d),y=cellsFor('trocken',t,d),nw=sumI(l.n,w),ny=sumI(l.n,y);
+  if(ny>=15)return{lvl,ny,nw,dry:sumI(l.d,y)/ny/60,wet:nw>=15?sumI(l.d,w)/nw/60:null,lateDry:sumI(l.x,y)/ny*100,lateWet:nw>=15?sumI(l.x,w)/nw*100:null}}
+ return null}
+// Durchschnitt aller Buslinien als Rückfall, wenn eine Linie selbst zu wenig Regendaten hat
+function allBus(tb,dt,wx='nass'){let o=null;for(const[t,d]of[[tb,dt],[tb,null],[null,null]]){const w=cellsFor(wx,t,d),y=cellsFor('trocken',t,d);let nw=0,dw=0,ny=0,dy=0;
+ for(const l of D.lines){nw+=sumI(l.n,w);dw+=sumI(l.d,w);ny+=sumI(l.n,y);dy+=sumI(l.d,y)}if(nw>=200&&ny>=200)return{wet:dw/nw/60,dry:dy/ny/60,nw}}return o}
+
+// ---------- Stau entlang einer Autoroute: Raster über die Stau-Abschnitte
+function trafficIndex(){if(TIDX)return TIDX;TIDX=new Map();const G=.0004;
+ (D?.traffic||[]).forEach((s,si)=>{for(const g of s.g)for(const p of g){const k=Math.round(p[0]/G)+'|'+Math.round(p[1]/G);let a=TIDX.get(k);if(!a)TIDX.set(k,a=new Set());a.add(si)}});return TIDX}
+function jamAlong(pts,cells){const G=.0004,idx=trafficIndex(),snaps=sumI(D.snaps,cells);if(!snaps)return null;
+ let len=0,fac=0,jamLen=0,matched=0;
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=distM(a,b);len+=d;const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],k0=Math.round(m[0]/G),k1=Math.round(m[1]/G);
+  let best=null;for(let x=-1;x<=1&&!best;x++)for(let y=-1;y<=1;y++){const s=idx.get((k0+x)+'|'+(k1+y));if(s){best=[...s][0];break}}
+  if(best==null){fac+=d;continue}matched+=d;const s=D.traffic[best],pj=sumI(s.j,cells)/snaps,ph=sumI(s.h,cells)/snaps;
+  fac+=d*(1+(pj-ph)*1+ph*3);jamLen+=d*pj}   // dicht ≈ halbe, zäh/gestaut ≈ viertel Geschwindigkeit
+ return{factor:len?fac/len:1,jamShare:len?jamLen/len:0,cover:len?matched/len:0}}
+// Rad-Unfälle in 30 m Abstand zur Strecke (letzte 3 Jahre)
+async function crashesAlong(pts){
+ if(!U){try{U=(await (await fetch('data/unfaelle.json')).json()).rows}catch(e){return null}}
+ const last=Math.max(...U.map(r=>r[2])),G=.0005,grid=new Map();
+ for(const p of pts){const k=Math.round(p[0]/G)+'|'+Math.round(p[1]/G);grid.set(k,p)}
+ const hit=[];for(const r of U){if(r[2]<=last-3)continue;const k0=Math.round(r[0]/G),k1=Math.round(r[1]/G);let near=false;
+  for(let x=-1;x<=1&&!near;x++)for(let y=-1;y<=1&&!near;y++){if(grid.has((k0+x)+'|'+(k1+y)))near=pts.some(p=>Math.abs(p[0]-r[0])<.0006&&Math.abs(p[1]-r[1])<.001&&distM(p,r)<30)}
+  if(near)hit.push(r)}
+ return{hit,from:last-2,to:last}}
+
+// ---------- Baustellen entlang einer Busfahrt (aus der Auswertung: Zeitverlust der Busabschnitte bis 150 m daneben)
+function rwAlong(leg){const R=D?.roadworks;if(!R?.items?.length||!leg.legGeometry)return[];const pts=decode(leg.legGeometry.points,leg.legGeometry.precision||7);
+ return R.items.filter(x=>pts.some(p=>Math.abs(p[0]-x.ll[0])<.0012&&Math.abs(p[1]-x.ll[1])<.002&&distM(p,x.ll)<80)).map(x=>({...x,own:x.lines.includes(leg.routeShortName),extra:Math.max(0,x.loss-R.far)})).sort((a,b)=>b.extra-a.extra)}
+
+// ---------- Wetter zur Abfahrt (DWD-Vorhersage über Bright Sky)
+async function forecast(lat,lon,t){
+ const day=t.toISOString().slice(0,10),next=new Date(t.getTime()+864e5).toISOString().slice(0,10);
+ const d=await (await fetch(`https://api.brightsky.dev/weather?lat=${lat}&lon=${lon}&date=${day}&last_date=${next}&tz=Europe/Berlin`)).json();
+ const w=(d.weather||[]).reduce((b,x)=>!b||Math.abs(Date.parse(x.timestamp)-t)<Math.abs(Date.parse(b.timestamp)-t)?x:b,null);
+ return w?{p:w.precipitation||0,cond:w.condition,temp:w.temperature,wind:w.wind_speed,kind:wxKind(w.precipitation,w.condition,w.temperature)}:null}
+const COND={dry:'trocken',fog:'Nebel',rain:'Regen',sleet:'Schneeregen',snow:'Schnee',hail:'Hagel',thunderstorm:'Gewitter'};
+
+// ---------- Autoroute (Transitous). Liegt Start oder Ziel mitten in einem Bahnhof oder einer Fußgängerzone,
+// findet der Dienst keine Straße; dann Start bzw. Ziel um gut 100 m verschieben und nochmal fragen.
+async function carRoute(A,B,iso){
+ const q=(a,b)=>fetch(`${TR}/plan?fromPlace=${a[0]},${a[1]}&toPlace=${b[0]},${b[1]}&time=${iso}&directModes=CAR&transitModes=&maxDirectTime=10800`).then(r=>r.json());
+ const a=[A.lat,A.lon],b=[B.lat,B.lon],N=[[.0012,0],[0,.002],[-.0012,0],[0,-.002]],mv=(p,d)=>[p[0]+d[0],p[1]+d[1]];
+ for(const[x,y]of[[a,b],...N.map(d=>[mv(a,d),b]),...N.map(d=>[a,mv(b,d)]),...N.map(d=>[mv(a,d),mv(b,d)])]){const d=await q(x,y);if(d.direct?.length)return d}
+ return{direct:[]}}
+
+// ---------- Routen holen und bewerten
+let lastRun=null,results=[],evHits=[];
+$('go').onclick=()=>run();
+async function run(){
+ for(const k of['A','B'])if(!P[k]){const q=$('q'+k).value.trim();if(q.length<3)return;try{const x=(await geocode(q))[0];if(!x){$('res').innerHTML=`<p class="note bad">„${esc(q)}“ nicht in Hamburg gefunden.</p>`;return}setPt(k,x.lat,x.lon,x.name)}catch(e){return}}
+ if(!P.A||!P.B)return;lastRun=Date.now();
+ const t=new Date($('when').value),go=$('go');go.disabled=true;go.textContent='Suche Routen …';$('res').innerHTML='';routeLayer.clearLayers();
+ await dataP;
+ const from=`${P.A.lat},${P.A.lon}`,to=`${P.B.lat},${P.B.lon}`,iso=t.toISOString();
+ const [fc,pt,bike,car]=await Promise.allSettled([
+  forecast(P.A.lat,P.A.lon,t),
+  fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${iso}&numItineraries=4`).then(r=>r.json()),
+  fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${iso}&directModes=BIKE&transitModes=&maxDirectTime=10800`).then(r=>r.json()),
+  carRoute(P.A,P.B,iso)]);
+ go.disabled=false;go.textContent='Routen vergleichen';
+ // Wetter
+ const F=fc.status==='fulfilled'?fc.value:null,wx=wxMode==='auto'?(F?.kind||'trocken'):wxMode,W=WXN[wx],dryWx=wx==='trocken';
+ // für Schnee und Hitze gibt es anfangs kaum Messungen: wie viele Busmessungen liegen vor?
+ const wxN=D&&!dryWx?sumI(D.bus.map(b=>b[1]),cellsFor(wx)):0,noWx=!dryWx&&wxN<200;
+ const tb=TB(t.getHours()),dt=dayType(t);
+ $('wxBox').innerHTML=`<div class="wx${W.cls}"><b>${W.ic} ${W.name}</b><span>${F?`Vorhersage ${t.toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}: ${esc(COND[F.cond]||F.cond||'–')}, ${fmt(F.p,1)} mm, ${fmt(F.temp)} °C`:'Keine Vorhersage verfügbar.'}${wxMode!=='auto'?'<br><strong>angenommen: '+W.name+'</strong>':''}<br>${TBNAME[tb]}, ${dt==='werktag'?'Werktag':dt==='ferien'?'Ferientag':'Wochenende/Feiertag'}`+
+  (noWx?`<br><span class="mute">${wx==='schnee'?'Für Schnee und Glätte gibt es noch kaum eigene Messungen. Die Bus-Zeiten unten sind wie bei Regen geschätzt, bei Schnee wird es eher länger.':'Für Hitze gibt es noch kaum eigene Messungen. Die Bus-Zeiten unten sind wie bei trockenem Wetter geschätzt.'}</span>`:'')+`</span></div>`;
+ results=[];
+ // Bus und Bahn
+ if(pt.status==='fulfilled'){const seen=new Set();
+  for(const it of pt.value.itineraries||[]){const sig=it.legs.filter(l=>l.mode!=='WALK').map(l=>l.routeShortName||l.mode).join('>');const prev=results.find(r=>r.kind==='pt'&&r.sig===sig);if(prev){prev.more.push(new Date(it.startTime));continue}
+   const legs=it.legs,bus=legs.filter(l=>l.mode==='BUS');let extra=0,notes=[],risk=null;
+   const rwHits=[];
+   for(const[i,l]of legs.entries()){if(l.mode!=='BUS')continue;// Ersatz, solange zu wenig Messungen: Schnee wie Regen, Hitze wie trocken
+    const use=noWx?(wx==='schnee'?'nass':'trocken'):wx,s=lineStat(l.routeShortName,tb,dt,use==='trocken'?'nass':use),A=allBus(tb,dt,use==='trocken'?'nass':use),wet=use!=='trocken';
+    const rw=rwAlong(l);rwHits.push(...rw);
+    if(rw.length){const big=rw.filter(x=>x.n>=10&&x.extra>=15),sum=big.reduce((a,x)=>a+x.extra,0);
+     notes.push(`🚧 Bus ${esc(l.routeShortName)} fährt an ${rw.length===1?'einer Baustelle':rw.length+' Baustellen'} vorbei`+(big.length?`: ${big.slice(0,2).map(x=>esc(String(x.t).split(/[/,]/)[0].trim())).join(', ')}, dort verlieren Busse bisher etwa ${fmt(sum/60,1)} min mehr als auf normalen Abschnitten <span class="mute">– grobe Schätzung aus ${big.reduce((a,x)=>a+x.n,0)} Messungen</span>`:' <span class="mute">– bisher kein messbarer Zeitverlust</span>'));
+     for(const x of rw.filter(x=>x.o))notes.push(`<span class="bad">🚧 ${esc(x.t)}: ${esc(String(x.o).slice(0,160))}</span>`)}
+    let exp=null,src='';if(s){exp=wet?(s.wet??(A?s.dry+(A.wet-A.dry):null)):s.dry;src=s.wet==null&&wet?`Linie trocken + ${WXN[use].name}-Zuschlag aller Busse`:s.lvl;if(use!==wx)src+=`, ${wx==='schnee'?'wie bei Regen':'wie bei Trockenheit'} geschätzt`}
+    else if(A){exp=wet?A.wet:A.dry;src='Durchschnitt aller Buslinien'}
+    if(exp!=null){const add=Math.max(0,exp-(l.realTime?(Date.parse(l.startTime)-Date.parse(l.scheduledStartTime))/6e4:0));
+     notes.push(`Bus ${esc(l.routeShortName)}: ${W.bei} typisch ${exp>=0?'+':''}${fmt(exp,1)} min`+(s?.wet!=null&&s.dry!=null?` (trocken ${fmt(s.dry,1)}, ${WXN[use==='trocken'?'nass':use].name} ${fmt(s.wet,1)})`:'')+` <span class="mute">– ${esc(src)}${s?`, ${s.ny+s.nw} Messungen`:''}</span>`);
+     // Umstieg nach dem Bus: reicht der Puffer?
+     const nx=legs.slice(i+1).find(x=>x.mode!=='WALK');if(nx){const walk=legs.slice(i+1,legs.indexOf(nx)).reduce((a,x)=>a+x.duration,0)/60,slack=(Date.parse(nx.startTime)-Date.parse(l.endTime))/6e4-walk;if(exp>slack)risk=`Anschluss an ${esc(nx.routeShortName||nx.mode)} wackelt: ${fmt(slack)} min Puffer, Bus ${esc(l.routeShortName)} typisch ${fmt(exp,1)} min später`;}
+     if(legs.slice(i+1).every(x=>x.mode==='WALK'))extra+=add}}
+   const pts=legs.flatMap(l=>l.legGeometry?decode(l.legGeometry.points,l.legGeometry.precision||7):[]);
+   results.push({kind:'pt',sig,more:[],rwHits,title:'Bus und Bahn',min:it.duration/60,exp:it.duration/60+extra,legs,notes,risk,pts,
+    dep:new Date(it.startTime),arr:new Date(Date.parse(it.endTime)+extra*6e4),noData:bus.length===0})}}
+ // Rad
+ if(bike.status==='fulfilled'&&bike.value.direct?.length){const it=bike.value.direct[0],pts=it.legs.flatMap(l=>decode(l.legGeometry.points,l.legGeometry.precision||7));
+  results.push({kind:'bike',title:'Fahrrad',min:it.duration/60,exp:it.duration/60,km:it.legs.reduce((a,l)=>a+(l.distance||0),0)/1000,pts,crash:crashesAlong(pts)})}
+ // Auto
+ if(car.status==='fulfilled'&&car.value.direct?.length){const it=car.value.direct[0],pts=it.legs.flatMap(l=>l.legGeometry?decode(l.legGeometry.points,l.legGeometry.precision||7):[]),base=it.duration/60,r={distance:it.legs.reduce((a,l)=>a+(l.distance||0),0)};
+  let j=D?jamAlong(pts,cellsFor(wx,tb,dt)):null,jo=D?jamAlong(pts,cellsFor(dryWx?'nass':'trocken',tb,dt)):null,anyWx=false;
+  if(D&&(!j||j.cover<.05)){j=jamAlong(pts,cellsFor(null,tb,dt))||jamAlong(pts,cellsFor(null,tb,null));jo=null;anyWx=!!j}
+  results.push({kind:'car',title:'Auto',min:base,exp:base*(j?.factor||1)+5,base,km:r.distance/1000,pts,j,jo,anyWx})}
+ if(!results.length){$('res').innerHTML='<p class="note bad">Keine Route gefunden. Liegen Start und Ziel in Hamburg?</p>';return}
+ for(const r of results)if(r.crash)r.crash=await r.crash;
+ // Großveranstaltungen: zeitlich in den nächsten 2 h nach Abfahrt und räumlich bis 2,5 km neben einer der Routen
+ try{const ev=await HHEvents.list(),t0=t.getTime(),t1=t0+2*3600e3,all=results.flatMap(r=>r.pts).concat([[P.A.lat,P.A.lon],[P.B.lat,P.B.lon]]);
+  evHits=ev.filter(e=>e.from<=t1&&e.to>=t0&&all.some(p=>Math.abs(p[0]-e.ll[0])<.03&&Math.abs(p[1]-e.ll[1])<.045&&distM(p,e.ll)<2500));
+  if(evHits.length)$('wxBox').insertAdjacentHTML('beforeend',evHits.map(e=>`<div class="evw">${HHEvents.text(e)}</div>`).join(''))}catch(e){evHits=[]}
+ const miss=[];if(!results.some(r=>r.kind==='pt'))miss.push('Bus und Bahn');if(!results.some(r=>r.kind==='bike'))miss.push('Fahrrad');if(!results.some(r=>r.kind==='car'))miss.push('Auto');
+ render(wx,miss);
+}
+const COL={pt:'#2f7fd8',bike:'#2ea836',car:'#f39200'};
+function render(wx,miss=[]){const W=WXN[wx],wet=wx!=='trocken';
+ const fastest=Math.min(...results.map(r=>r.exp));
+ $('res').innerHTML=results.map((r,i)=>{const best=r.exp<=fastest+.5;let body='';
+  if(r.kind==='pt'){body=`<div class="legs">${r.legs.filter(l=>l.mode!=='WALK').map(l=>{const c=VEH.CAT[CATOF(l.mode,l.routeShortName)]||VEH.CAT.O,col=l.routeColor&&c.shape!=='bus'?'#'+l.routeColor:c.col;return VEH.badge(l.routeShortName||l.mode,CATOF(l.mode,l.routeShortName),col)}).join('→')}
+   <span>${r.dep.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} – ${r.arr.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span></div>`+(r.more.length?`<p class="note mute">Auch ab ${r.more.map(d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})).join(', ')}</p>`:'')+
+   (r.notes.length?r.notes.map(n=>`<p class="note">${n}</p>`).join(''):`<p class="note mute">${r.noData?'Nur Bahn: läuft unabhängig vom Straßenverkehr, Regen wirkt sich kaum aus.':''}</p>`)+(r.risk?`<p class="note bad">⚠ ${r.risk}</p>`:'')}
+  if(r.kind==='bike'){const c=r.crash;body=`<div class="legs"><span>${fmt(r.km,1)} km</span></div>`+({nass:`<p class="note">🌧 Bei Regen wirst du nass, und die Straße ist rutschiger.</p>`,schnee:`<p class="note bad">❄ Bei Schnee und Glätte ist Radfahren gefährlich: Fahrradwege werden oft spät geräumt, Bremswege sind viel länger.${r.crash?.hit?.some(x=>x[7]===2)?` Auf dieser Strecke gab es schon ${(n=>n===1?'einen Rad-Unfall':n+' Rad-Unfälle')(r.crash.hit.filter(x=>x[7]===2).length)} auf glatter Straße.`:''}</p>`,hitze:`<p class="note">🔥 Bei Hitze: Wasser mitnehmen, lieber früh oder abends fahren.</p>`}[wx]||'')+
+   (c?`<p class="note${c.hit.length?'':' mute'}">${c.hit.length?`${c.hit.length} Rad-Unfälle mit Verletzten auf dieser Strecke (${c.from}–${c.to}), davon ${c.hit.filter(x=>x[7]>=1).length} bei nasser oder glatter Straße${c.hit.some(x=>x[6]<=2)?`, ${c.hit.filter(x=>x[6]<=2).length} mit Schwerverletzten oder Verstorbenen`:''}.`:'Keine Rad-Unfälle mit Verletzten auf dieser Strecke in den letzten 3 Jahren.'}</p>`:'')}
+  if(r.kind==='car'){const j=r.j,jo=r.jo;body=`<div class="legs"><span>${fmt(r.km,1)} km · ohne Verkehr ${fmt(r.base)} min · +5 min Parken</span></div>`+
+   (j&&j.cover>.05?`<p class="note">Auf ${fmt(j.jamShare*100)} % der Strecke ist ${W.bei} zu dieser Zeit meist dichter Verkehr oder Stau`.replace(r.anyWx?' '+W.bei:'#','')+(r.anyWx?` (bei jedem Wetter; ${W.bei} gibt es hier noch keine Stau-Messungen${wx==='schnee'?', rechne bei Schnee mit deutlich mehr Zeit':''})`:'')+(jo?` (${wet?'trocken':'bei Regen'}: ${fmt(jo.jamShare*100)} %)`:'')+`.</p>`:'<p class="note mute">Noch zu wenig Stau-Daten für diese Strecke und Zeit.</p>')+
+   '<p class="note mute">Grobe Schätzung: Autos werden in Hamburg nicht offen gemessen, die Zeit ist aus der Stau-Lage hochgerechnet.</p>'}
+  const t=r.kind==='car'?`${fmt(r.exp)} min`:`${fmt(r.exp)} min`;
+  return`<div class="card" data-i="${i}" tabindex="0" aria-current="${i===0}" style="--c:${COL[r.kind]}"><div class="top"><h3><span style="color:${COL[r.kind]}">●</span> ${r.title}</h3>${best?'<span class="best">am schnellsten</span>':''}<span class="t">${r.kind==='car'?'≈ ':''}${t}</span></div>${body}</div>`}).join('');
+ if(miss.length)$('res').insertAdjacentHTML('beforeend',`<p class="note mute">${miss.join(', ')}: gerade keine Antwort vom Routen-Dienst. <button type="button" class="swap" style="float:none" id="retry">Nochmal versuchen</button></p>`);
+ const rt=$('retry');if(rt)rt.onclick=()=>run();
+ const pick=i=>{for(const c of $('res').querySelectorAll('.card'))c.setAttribute('aria-current',String(+c.dataset.i===i));drawRoutes(i)};
+ $('res').onclick=e=>{const c=e.target.closest('.card');if(c)pick(+c.dataset.i)};
+ $('res').onkeydown=e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){pick(+c.dataset.i);e.preventDefault()}};
+ pick(0);
+}
+function drawRoutes(sel){
+ routeLayer.clearLayers();const all=[];
+ results.forEach((r,i)=>{if(!r.pts.length)return;all.push(...r.pts);if(i===sel)return;L.polyline(r.pts,{color:COL[r.kind],weight:4,opacity:.35,dashArray:r.kind==='pt'?'6 6':null}).addTo(routeLayer)});
+ const r=results[sel];
+ if(r.kind==='pt')for(const l of r.legs){if(!l.legGeometry)continue;const c=VEH.CAT[CATOF(l.mode,l.routeShortName)]||VEH.CAT.O,col=l.mode==='WALK'?'#9aa3ad':(l.routeColor&&c.shape!=='bus'?'#'+l.routeColor:c.col);
+  L.polyline(decode(l.legGeometry.points,l.legGeometry.precision||7),{color:col,weight:l.mode==='WALK'?4:7,opacity:.95,dashArray:l.mode==='WALK'?'2 8':null,lineCap:'round'}).bindPopup(`<b>${esc(l.routeShortName||'zu Fuß')}</b> ${esc(l.from?.name)} → ${esc(l.to?.name)}`).addTo(routeLayer)}
+ else L.polyline(r.pts,{color:COL[r.kind],weight:7,opacity:.95}).addTo(routeLayer);
+ if(r.kind==='pt')for(const x of r.rwHits||[])L.marker(x.ll,{icon:L.divIcon({className:'rw',html:`<span${x.extra>=60?' class="hot"':''} aria-hidden="true"></span>`,iconSize:[18,16],iconAnchor:[9,8]}),title:x.t})
+  .bindPopup(`<b>${esc(x.t)}</b><br>bis ${esc(x.end||'?')}<br>Busse verlieren hier im Schnitt ${fmt(x.loss)} s je Abschnitt (sonst ${fmt(D.roadworks.far)} s), ${x.n} Messungen`+(x.o?`<br><b>Bus und Bahn:</b> ${esc(String(x.o).slice(0,200))}`:''),{maxWidth:300}).addTo(routeLayer);
+ for(const e of evHits)L.marker(e.ll,{icon:L.divIcon({className:'evm',html:'<span class="today">⚽</span>',iconSize:[26,26],iconAnchor:[13,13]}),title:e.venue}).bindPopup(HHEvents.text(e),{maxWidth:300}).addTo(routeLayer);
+ if(r.kind==='bike'&&r.crash)for(const c of r.crash.hit)L.circleMarker([c[0],c[1]],{radius:c[6]<=2?7:5,color:'#111',weight:1,fillColor:c[6]===1?'#e4002b':c[6]===2?'#fff':'#f39200',fillOpacity:1})
+  .bindPopup(`<b>Rad-Unfall ${c[3]}/${c[2]}</b><br>${['','verstorben','schwer verletzt','leicht verletzt'][c[6]]}, Straße ${['trocken','nass','glatt'][c[7]]??'–'}`).addTo(routeLayer);
+ if(all.length)map.fitBounds(L.latLngBounds(r.pts.length?r.pts:all),innerWidth>600?{paddingTopLeft:[440,40],paddingBottomRight:[60,40],maxZoom:15}:{paddingTopLeft:[30,30],paddingBottomRight:[30,innerHeight*.6],maxZoom:15});
+}
+}
+</script>
+</body>
+</html>

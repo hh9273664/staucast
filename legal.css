@@ -1,0 +1,10 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#e9edf2);--mute:light-dark(#5b6470,#98a2ae);--line:light-dark(#e3e6ea,#262c35);--accent:#9b1520}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 20px 60px}
+h1{font:800 30px/1.1 Archivo,system-ui;font-stretch:112%;margin:18px 0 18px;padding-top:10px;border-top:5px solid var(--accent)}
+h2{font-size:19px;margin:28px 0 6px}
+a{color:inherit}
+.pnav{display:flex;gap:16px;font-size:14px}.pnav a{text-decoration:none;color:var(--mute)}.pnav a:hover{color:var(--ink)}
+.fill{background:#ffe08a;color:#111;padding:0 4px;border-radius:3px;font-weight:600}
+.mute{color:var(--mute);font-size:14px}
+ul{padding-left:20px}li{margin:4px 0}
