@@ -239,17 +239,17 @@ function drawPunct(diff,I,Iw,Id){
  const badge=l=>{const c=V.CAT[l.k]||V.CAT.B;return`<span class="lb" style="background:${c.col}">${esc(l.l)}</span>`};
  const li=(r,i)=>`<li data-i="${i}"${selLine===r.l.l?' class="sel"':''}><span>${badge(r.l)}<span class="ln">${diff?`Regen ${fmt(r.w.late)} % · trocken ${fmt(r.t.late)} %`:`Ø ${r.dd>=0?'+':''}${fmt(r.dd,1)} min`} · ${fmt(r.n)} Messungen</span></span><span class="v">${diff&&r.v>0?'+':''}${fmt(r.v)}${diff?' Pkt':' %'}</span></li>`;
  const worst=rows.slice(0,12),best=diff?[]:rows.slice(-5).reverse().filter(r=>!worst.includes(r)),list=[...worst,...best];
- $('topLab').hidden=false;$('topLab').textContent=diff?'Bei Regen am stärksten zusätzlich verspätet (Anteil ≥ 3 min)':'Unpünktlichste Buslinien (Anteil der Abfahrten ≥ 3 min zu spät)';
+ $('topLab').hidden=false;$('topLab').textContent=diff?'Bei Regen am stärksten zusätzlich verspätet (Anteil ≥ 3 min)':'Unpünktlichste Linien (Anteil der Abfahrten ≥ 3 min zu spät)';
  $('top').innerHTML=(worst.map((r,i)=>li(r,i)).join('')+(best.length?`<li class="sep">Am pünktlichsten</li>`+best.map((r,i)=>li(r,worst.length+i)).join(''):''))||'<li>Noch zu wenige Messungen für diese Auswahl.</li>';
  $('top').onclick=e=>{const el=e.target.closest('li[data-i]');if(!el)return;const r=list[+el.dataset.i];selLine=selLine===r.l.l?null:r.l.l;draw();if(selLine)fitLine(selLine)};
  // Karte: Abschnitte der gewählten Linie, eingefärbt nach Zeitverlust
  if(selLine){for(const p of D.pairs){if(!p.l.includes(selLine))continue;const n=sum(p.c,I);if(!n)continue;const v=sum(p.s,I)/n;
   L.polyline(p.g,{renderer:rend,color:heat(Math.max(0,v)/120),weight:5,opacity:.95}).bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Ø ${fmt(v)} s langsamer als Fahrplan<br><span style="opacity:.7">${n} Messungen, alle Linien auf diesem Abschnitt</span>`).addTo(layer)}}
  const A=all(I),T=all(Id),W=all(Iw);
- $('kpis').innerHTML=[[`${fmt(A.n?100-A.late:null)} %`,'der Bus-Abfahrten pünktlich (unter 3 min)'],[`${A.n?(A.d>=0?'+':'')+fmt(A.d,1):'–'} min`,'Ø Abweichung vom Fahrplan'],
+ $('kpis').innerHTML=[[`${fmt(A.n?100-A.late:null)} %`,'der Abfahrten pünktlich (unter 3 min)'],[`${A.n?(A.d>=0?'+':'')+fmt(A.d,1):'–'} min`,'Ø Abweichung vom Fahrplan'],
   [`${fmt(T.n?100-T.late:null)} % / ${fmt(W.n?100-W.late:null)} %`,`pünktlich trocken / ${WXN[CMP]}`],[`${rows.length}`,`Linien mit mindestens ${MIN} Messungen`]].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
  $('scale').innerHTML=selLine?`<span>Linie ${esc(selLine)}: +0 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`:`<span style="flex:1">Linie in der Liste antippen: ihre Abschnitte erscheinen auf der Karte.</span>`;
- $('warn').textContent=coverage(sum(D.snaps,I))+' Gemessen wird die Abfahrt an jedem Halt, an dem ein Bus gerade vorbeikommt (Echtzeit, Stichprobe alle 5 Minuten). Nur Busse; U- und S-Bahn sind noch nicht erfasst.'+FERIEN_NOTE;
+ $('warn').textContent=coverage(sum(D.snaps,I))+' Gemessen wird die Abfahrt an jedem Halt, an dem ein Bus gerade vorbeikommt (Echtzeit, Stichprobe alle 5 Minuten). Busse seit dem 7.12.2026; U-Bahn, S-Bahn, Regionalbahn und Fähren seit dem 8.12.2026 (bei Bahnen nur die Verspätung, keine Abschnitte).'+FERIEN_NOTE;
 }
 function fitLine(l){const g=D.pairs.filter(p=>p.l.includes(l)).flatMap(p=>p.g);if(g.length)map.fitBounds(L.latLngBounds(g),{padding:[40,40],maxZoom:15})}
 

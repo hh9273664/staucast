@@ -179,14 +179,16 @@ const cellsFor=(wx,tb,dt)=>D.cells.map((c,i)=>[c,i]).filter(([c])=>(!wx||c[0]===
 const sumI=(a,ix)=>ix.reduce((s,i)=>s+(a[i]||0),0);
 // Verspätung einer Buslinie bei trocken/nass; bei zu wenig Messungen schrittweise gröber (ohne Tageszeit, ohne Tagtyp)
 function lineStat(line,tb,dt,wx='nass'){
- const l=(D?.lines||[]).find(x=>x.l===line);if(!l)return null;
+ line=String(line||'').split(' (')[0];const l=(D?.lines||[]).find(x=>x.l===line);if(!l)return null;
  for(const[t,d,lvl]of[[tb,dt,'genau'],[tb,null,'ohne Tagtyp'],[null,dt,'ohne Tageszeit'],[null,null,'alle Zeiten']]){
   const w=cellsFor(wx,t,d),y=cellsFor('trocken',t,d),nw=sumI(l.n,w),ny=sumI(l.n,y);
   if(ny>=15)return{lvl,ny,nw,dry:sumI(l.d,y)/ny/60,wet:nw>=15?sumI(l.d,w)/nw/60:null,lateDry:sumI(l.x,y)/ny*100,lateWet:nw>=15?sumI(l.x,w)/nw*100:null}}
  return null}
 // Durchschnitt aller Buslinien als Rückfall, wenn eine Linie selbst zu wenig Regendaten hat
-function allBus(tb,dt,wx='nass'){let o=null;for(const[t,d]of[[tb,dt],[tb,null],[null,null]]){const w=cellsFor(wx,t,d),y=cellsFor('trocken',t,d);let nw=0,dw=0,ny=0,dy=0;
- for(const l of D.lines){nw+=sumI(l.n,w);dw+=sumI(l.d,w);ny+=sumI(l.n,y);dy+=sumI(l.d,y)}if(nw>=200&&ny>=200)return{wet:dw/nw/60,dry:dy/ny/60,nw}}return o}
+// Durchschnitt aller Bus- bzw. aller Bahnlinien (U, S, Regionalbahn, Fähre)
+const BUSK=new Set(['M','X','B','N']),RAILM={SUBWAY:1,METRO:1,SUBURBAN:1,REGIONAL_RAIL:1,REGIONAL_FAST_RAIL:1,FERRY:1};
+function allBus(tb,dt,wx='nass',rail=false){let o=null;for(const[t,d]of[[tb,dt],[tb,null],[null,null]]){const w=cellsFor(wx,t,d),y=cellsFor('trocken',t,d);let nw=0,dw=0,ny=0,dy=0;
+ for(const l of D.lines){if(BUSK.has(l.k)===rail)continue;nw+=sumI(l.n,w);dw+=sumI(l.d,w);ny+=sumI(l.n,y);dy+=sumI(l.d,y)}if(nw>=200&&ny>=200)return{wet:dw/nw/60,dry:dy/ny/60,nw}}return o}
 
 // ---------- Stau entlang einer Autoroute: Raster über die Stau-Abschnitte
 function trafficIndex(){if(TIDX)return TIDX;TIDX=new Map();const G=.0004;
@@ -254,24 +256,27 @@ async function run(){
  // Bus und Bahn
  if(pt.status==='fulfilled'){const seen=new Set();
   for(const it of pt.value.itineraries||[]){const sig=it.legs.filter(l=>l.mode!=='WALK').map(l=>l.routeShortName||l.mode).join('>');const prev=results.find(r=>r.kind==='pt'&&r.sig===sig);if(prev){prev.more.push(new Date(it.startTime));continue}
-   const legs=it.legs,bus=legs.filter(l=>l.mode==='BUS');let extra=0,notes=[],risk=null;
+   const legs=it.legs;let extra=0,notes=[],risk=null,measured=false;
    const rwHits=[];
-   for(const[i,l]of legs.entries()){if(l.mode!=='BUS')continue;// Ersatz, solange zu wenig Messungen: Schnee wie Regen, Hitze wie trocken
-    const use=noWx?(wx==='schnee'?'nass':'trocken'):wx,s=lineStat(l.routeShortName,tb,dt,use==='trocken'?'nass':use),A=allBus(tb,dt,use==='trocken'?'nass':use),wet=use!=='trocken';
-    const rw=rwAlong(l);rwHits.push(...rw);
+   for(const[i,l]of legs.entries()){const isBus=l.mode==='BUS';if(!isBus&&!RAILM[l.mode])continue;
+    // Ersatz, solange zu wenig Messungen: Schnee wie Regen, Hitze wie trocken
+    const use=noWx?(wx==='schnee'?'nass':'trocken'):wx,s=lineStat(l.routeShortName,tb,dt,use==='trocken'?'nass':use),A=allBus(tb,dt,use==='trocken'?'nass':use,!isBus),wet=use!=='trocken';
+    const nm=(isBus?'Bus ':'')+esc(l.routeShortName||'');
+    const rw=isBus?rwAlong(l):[];rwHits.push(...rw);
     if(rw.length){const big=rw.filter(x=>x.n>=10&&x.extra>=15),sum=big.reduce((a,x)=>a+x.extra,0);
      notes.push(`🚧 Bus ${esc(l.routeShortName)} fährt an ${rw.length===1?'einer Baustelle':rw.length+' Baustellen'} vorbei`+(big.length?`: ${big.slice(0,2).map(x=>esc(String(x.t).split(/[/,]/)[0].trim())).join(', ')}, dort verlieren Busse bisher etwa ${fmt(sum/60,1)} min mehr als auf normalen Abschnitten <span class="mute">– grobe Schätzung aus ${big.reduce((a,x)=>a+x.n,0)} Messungen</span>`:' <span class="mute">– bisher kein messbarer Zeitverlust</span>'));
      for(const x of rw.filter(x=>x.o))notes.push(`<span class="bad">🚧 ${esc(x.t)}: ${esc(String(x.o).slice(0,160))}</span>`)}
-    let exp=null,src='';if(s){exp=wet?(s.wet??(A?s.dry+(A.wet-A.dry):null)):s.dry;src=s.wet==null&&wet?`Linie trocken + ${WXN[use].name}-Zuschlag aller Busse`:s.lvl;if(use!==wx)src+=`, ${wx==='schnee'?'wie bei Regen':'wie bei Trockenheit'} geschätzt`}
-    else if(A){exp=wet?A.wet:A.dry;src='Durchschnitt aller Buslinien'}
+    let exp=null,src='';if(s){exp=wet?(s.wet??(A?s.dry+(A.wet-A.dry):null)):s.dry;src=s.wet==null&&wet?`Linie trocken + ${WXN[use].name}-Zuschlag aller ${isBus?'Busse':'Bahnen'}`:s.lvl;if(use!==wx)src+=`, ${wx==='schnee'?'wie bei Regen':'wie bei Trockenheit'} geschätzt`}
+    else if(A){exp=wet?A.wet:A.dry;src=isBus?'Durchschnitt aller Buslinien':'Durchschnitt aller Bahnlinien'}
     if(exp!=null){const add=Math.max(0,exp-(l.realTime?(Date.parse(l.startTime)-Date.parse(l.scheduledStartTime))/6e4:0));
-     notes.push(`Bus ${esc(l.routeShortName)}: ${W.bei} typisch ${exp>=0?'+':''}${fmt(exp,1)} min`+(s?.wet!=null&&s.dry!=null?` (trocken ${fmt(s.dry,1)}, ${WXN[use==='trocken'?'nass':use].name} ${fmt(s.wet,1)})`:'')+` <span class="mute">– ${esc(src)}${s?`, ${s.ny+s.nw} Messungen`:''}</span>`);
-     // Umstieg nach dem Bus: reicht der Puffer?
-     const nx=legs.slice(i+1).find(x=>x.mode!=='WALK');if(nx){const walk=legs.slice(i+1,legs.indexOf(nx)).reduce((a,x)=>a+x.duration,0)/60,slack=(Date.parse(nx.startTime)-Date.parse(l.endTime))/6e4-walk;if(exp>slack)risk=`Anschluss an ${esc(nx.routeShortName||nx.mode)} wackelt: ${fmt(slack)} min Puffer, Bus ${esc(l.routeShortName)} typisch ${fmt(exp,1)} min später`;}
-     if(legs.slice(i+1).every(x=>x.mode==='WALK'))extra+=add}}
+     measured=true;notes.push(`${nm}: ${W.bei} typisch ${exp>=0?'+':''}${fmt(exp,1)} min`+(s?.wet!=null&&s.dry!=null?` (trocken ${fmt(s.dry,1)}, ${WXN[use==='trocken'?'nass':use].name} ${fmt(s.wet,1)})`:'')+` <span class="mute">– ${esc(src)}${s?`, ${s.ny+s.nw} Messungen`:''}</span>`);
+     // Umstieg: reicht der Puffer? Wenn nicht, ist der Anschluss wahrscheinlich weg: dann bis zur nächsten Fahrt warten (Takt grob geschätzt)
+     const nx=legs.slice(i+1).find(x=>x.mode!=='WALK');if(nx){const walk=legs.slice(i+1,legs.indexOf(nx)).reduce((a,x)=>a+x.duration,0)/60,slack=(Date.parse(nx.startTime)-Date.parse(l.endTime))/6e4-walk;
+      if(exp>slack){const takt=tb==='nacht'||dt==='wochenende'?20:10;extra+=takt;risk=`Anschluss an ${esc(nx.routeShortName||nx.mode)} wackelt: ${fmt(Math.max(0,slack))} min Puffer, ${nm} ${W.bei} typisch ${fmt(exp,1)} min später. Eingerechnet: ca. ${takt} min Warten auf die nächste Fahrt.`}}
+     else extra+=add}}
    const pts=legs.flatMap(l=>l.legGeometry?decode(l.legGeometry.points,l.legGeometry.precision||7):[]);
    results.push({kind:'pt',sig,more:[],rwHits,title:'Bus und Bahn',min:it.duration/60,exp:it.duration/60+extra,legs,notes,risk,pts,
-    dep:new Date(it.startTime),arr:new Date(Date.parse(it.endTime)+extra*6e4),noData:bus.length===0})}}
+    dep:new Date(it.startTime),arr:new Date(Date.parse(it.endTime)+extra*6e4),noData:!measured})}}
  // Rad
  if(bike.status==='fulfilled'&&bike.value.direct?.length){const it=bike.value.direct[0],pts=it.legs.flatMap(l=>decode(l.legGeometry.points,l.legGeometry.precision||7));
   results.push({kind:'bike',title:'Fahrrad',min:it.duration/60,exp:it.duration/60,km:it.legs.reduce((a,l)=>a+(l.distance||0),0)/1000,pts,crash:crashesAlong(pts)})}
@@ -295,7 +300,7 @@ function render(wx,miss=[]){const W=WXN[wx],wet=wx!=='trocken';
  $('res').innerHTML=results.map((r,i)=>{const best=r.exp<=fastest+.5;let body='';
   if(r.kind==='pt'){body=`<div class="legs">${r.legs.filter(l=>l.mode!=='WALK').map(l=>{const c=VEH.CAT[CATOF(l.mode,l.routeShortName)]||VEH.CAT.O,col=l.routeColor&&c.shape!=='bus'?'#'+l.routeColor:c.col;return VEH.badge(l.routeShortName||l.mode,CATOF(l.mode,l.routeShortName),col)}).join('→')}
    <span>${r.dep.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} – ${r.arr.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span></div>`+(r.more.length?`<p class="note mute">Auch ab ${r.more.map(d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})).join(', ')}</p>`:'')+
-   (r.notes.length?r.notes.map(n=>`<p class="note">${n}</p>`).join(''):`<p class="note mute">${r.noData?'Nur Bahn: läuft unabhängig vom Straßenverkehr, Regen wirkt sich kaum aus.':''}</p>`)+(r.risk?`<p class="note bad">⚠ ${r.risk}</p>`:'')}
+   (r.notes.length?r.notes.map(n=>`<p class="note">${n}</p>`).join(''):`<p class="note mute">${r.noData?'Für diese Linien gibt es noch zu wenig Messungen der Verspätung. Die Zeit ist laut Fahrplan.':''}</p>`)+(r.risk?`<p class="note bad">⚠ ${r.risk}</p>`:'')}
   if(r.kind==='bike'){const c=r.crash;body=`<div class="legs"><span>${fmt(r.km,1)} km</span></div>`+({nass:`<p class="note">🌧 Bei Regen wirst du nass, und die Straße ist rutschiger.</p>`,schnee:`<p class="note bad">❄ Bei Schnee und Glätte ist Radfahren gefährlich: Fahrradwege werden oft spät geräumt, Bremswege sind viel länger.${r.crash?.hit?.some(x=>x[7]===2)?` Auf dieser Strecke gab es schon ${(n=>n===1?'einen Rad-Unfall':n+' Rad-Unfälle')(r.crash.hit.filter(x=>x[7]===2).length)} auf glatter Straße.`:''}</p>`,hitze:`<p class="note">🔥 Bei Hitze: Wasser mitnehmen, lieber früh oder abends fahren.</p>`}[wx]||'')+
    (c?`<p class="note${c.hit.length?'':' mute'}">${c.hit.length?`${c.hit.length} Rad-Unfälle mit Verletzten auf dieser Strecke (${c.from}–${c.to}), davon ${c.hit.filter(x=>x[7]>=1).length} bei nasser oder glatter Straße${c.hit.some(x=>x[6]<=2)?`, ${c.hit.filter(x=>x[6]<=2).length} mit Schwerverletzten oder Verstorbenen`:''}.`:'Keine Rad-Unfälle mit Verletzten auf dieser Strecke in den letzten 3 Jahren.'}</p>`:'')}
   if(r.kind==='car'){const j=r.j,jo=r.jo;body=`<div class="legs"><span>${fmt(r.km,1)} km · ohne Verkehr ${fmt(r.base)} min · +5 min Parken</span></div>`+

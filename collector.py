@@ -7,6 +7,7 @@ Schreibt nach ./data/:
   traffic-YYYY-MM-DD.jsonl   Stau-Lage: pro Abfrage die Abschnitte, die nicht "fließend" sind
   segments.json              Geometrie der Stau-Abschnitte (einmalig)
   bus-YYYY-MM-DD.jsonl       Bus-Abschnitte (Halt zu Halt) mit Zeitverlust in Sekunden
+  rail-YYYY-MM-DD.jsonl      U-/S-Bahn, Regionalbahn, Fähre: Verspätung je Fahrt (Linie, Art, Sekunden)
   pairs.json                 Geometrie der Bus-Abschnitte (Halt-Paare)
   weather-YYYY-MM-DD.jsonl   Wetter (DWD über Bright Sky) pro Abfrage (früher eine Datei weather.jsonl)
   parking-YYYY-MM-DD.jsonl   Parkhaus-Belegung (nur frische Meldungen, höchstens 20 min alt)
@@ -89,6 +90,9 @@ def decode(s):
     return out
 
 
+RAIL = {"SUBWAY": "U", "METRO": "S", "SUBURBAN": "S", "REGIONAL_RAIL": "R", "REGIONAL_FAST_RAIL": "R", "FERRY": "F"}
+
+
 def bus_cat(line):
     l = str(line).strip().upper()
     if l.startswith("X"):
@@ -142,7 +146,20 @@ def collect_bus(now):
         "startTime": iso(now - dt.timedelta(seconds=BUS_WINDOW)), "endTime": iso(now)})
     d = get(f"{TR}?{q}")
     rows, new_pairs = [], False
+    rail, seen = [], set()
     for x in d:
+        if x.get("realTime") and x.get("mode") in RAIL:  # Bahnen und Fähren: nur die Verspätung, je Fahrt einmal
+            t = (x.get("trips") or [{}])[0]
+            if t.get("tripId") in seen:
+                continue
+            seen.add(t.get("tripId"))
+            try:
+                delay = dt.datetime.fromisoformat(x["departure"].replace("Z", "+00:00")) - dt.datetime.fromisoformat(x["scheduledDeparture"].replace("Z", "+00:00"))
+            except (KeyError, ValueError):
+                continue
+            line = re.sub(r"\s*\(\d+\)$", "", t.get("routeShortName", ""))  # "RE7 (11262)" -> "RE7"
+            rail.append([line, RAIL[x["mode"]], round(delay.total_seconds())])
+            continue
         if x.get("mode") != "BUS" or not x.get("realTime"):
             continue
         fr, to = x.get("from", {}), x.get("to", {})
@@ -163,7 +180,8 @@ def collect_bus(now):
     if new_pairs:
         save_json("pairs.json", pairs)
     append(f"bus-{now:%Y-%m-%d}.jsonl", {"t": iso(now), "w": BUS_WINDOW, "r": rows})
-    return len(rows)
+    append(f"rail-{now:%Y-%m-%d}.jsonl", {"t": iso(now), "r": rail})
+    return f"{len(rows)} Bus, {len(rail)} Bahn/Fähre"
 
 
 def collect_weather(now):

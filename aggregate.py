@@ -200,6 +200,19 @@ for b in jl("bus-*.jsonl"):
         bus_tot[c][0] += loss
         bus_tot[c][1] += 1
 
+# Bahnen und Fähren: nur Pünktlichkeit je Linie (keine Abschnitte); Geisterfahrten (über 60 min) weg
+for b in jl("rail-*.jsonl"):
+    c = cell(ts(b["t"]))
+    if c is None:
+        continue
+    for line, cat, delay in b["r"]:
+        line = line.split(" (")[0]  # Zugnummer weg: "RE7 (11262)" -> "RE7"
+        if line and -600 <= delay <= 3600:
+            line_n[line][c] += 1
+            line_d[line][c] += delay
+            line_late[line][c] += delay >= LATE
+            line_cat[line] = cat
+
 pairs = {}
 p = os.path.join(DATA, "pairs.json")
 if os.path.exists(p):
