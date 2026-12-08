@@ -17,7 +17,14 @@ Beide Texte sind Entwürfe und keine Rechtsberatung.
 
 ## 3. Hochladen
 
-Im Ordner `hamburg-live` in PowerShell (`DEINNAME` durch deinen GitHub-Namen ersetzen):
+Im Ordner `hamburg-live` in PowerShell. Erst die ausgefüllten Seiten aus Schritt 1 festhalten:
+
+```powershell
+git add -A
+git commit -m "Impressum und Datenschutz ausgefüllt"
+```
+
+Dann hochladen (`DEINNAME` durch deinen GitHub-Namen ersetzen):
 
 ```powershell
 git remote add origin https://github.com/DEINNAME/staucast.git
