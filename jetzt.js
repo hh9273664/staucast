@@ -24,12 +24,14 @@ window.HHJetzt = function (el, o) {
   const tband = t => { const h = t.getHours(); return h >= 6 && h < 9 ? 'frueh' : h >= 9 && h < 15 ? 'tag' : h >= 15 && h < 19 ? 'abend' : 'nacht' };
   const dtype = t => { const s = day(t); if (t.getDay() % 6 === 0 || H?.holidays?.includes(s)) return 'wochenende'; return H?.school?.includes(s) ? 'ferien' : 'werktag' };
   let H = null;
-  const hP = fetch('data/heatmap.json').then(r => r.ok ? r.json() : null).then(d => H = d).catch(() => null);
+  // kleiner Auszug (jetzt.json); falls es den noch nicht gibt, die ganze Auswertung
+  const hP = fetch('data/jetzt.json').then(r => r.ok ? r.json() : fetch('data/heatmap.json').then(r => r.ok ? r.json() : null)).then(d => H = d).catch(() => null);
   const cellOf = (wx, t) => H ? H.cells.findIndex(c => c[0] === wx && c[1] === tband(t) && c[2] === dtype(t)) : -1;
   // übliche Verspätungsquote aus der Auswertung (alle Linien) für eine Zelle; null bei zu wenig Messungen
   function usualLate(c) {
     if (!H || c < 0) return null; let n = 0, x = 0;
-    for (const l of H.lines) { n += l.n[c] || 0; x += l.x[c] || 0 }
+    if (H.late_n) { n = H.late_n[c] || 0; x = H.late_x[c] || 0 }
+    else for (const l of H.lines) { n += l.n[c] || 0; x += l.x[c] || 0 }
     return n >= 800 ? x / n : null;
   }
   // üblicher Anteil des Straßennetzes mit dichtem Verkehr oder Stau (erst ab 6 Abfragen in dieser Zelle)

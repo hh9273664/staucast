@@ -442,5 +442,14 @@ _p = os.path.join(DATA, "heatmap.json")
 with open(_p + ".tmp", "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
 os.replace(_p + ".tmp", _p)
+# Kleiner Auszug für den Jetzt-Kasten der Live-Karte (statt der ganzen Auswertung, einige MB)
+_nc = len(CELLS)
+_sum = lambda key: [sum((l[key][i] if i < len(l[key]) else 0) or 0 for l in out["lines"]) for i in range(_nc)]
+jetzt = {"built": out["built"], "cells": out["cells"], "late_n": _sum("n"), "late_x": _sum("x"),
+         "jamshare": out["jamshare"], "jamshare_n": out["jamshare_n"], "holidays": out["holidays"], "school": out["school"]}
+_p = os.path.join(DATA, "jetzt.json")
+with open(_p + ".tmp", "w", encoding="utf-8") as f:
+    json.dump(jetzt, f, ensure_ascii=False, separators=(",", ":"))
+os.replace(_p + ".tmp", _p)
 print(f"heatmap.json: {sum(snaps)} Stau-Abfragen, {len(traffic_out)} Stau-Abschnitte, {len(bus_out)} Bus-Abschnitte, "
       f"{sum(n for _, n in bus_tot)} Bus-Messungen, {len(park_out)} Parkhäuser, Wetter: {out['wxcount']}, Rad: {'ja' if bike else 'nein'}")

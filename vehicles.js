@@ -18,6 +18,12 @@ window.HHVehicles = function (map, o = {}) {
     if (mode === 'BUS') { const l = String(line).trim(); if (/^X\d/i.test(l)) return 'X'; const n = +l; if (/^\d+$/.test(l) && n >= 1 && n <= 27) return 'M'; if (n >= 600 && n <= 699) return 'N'; return 'B' }
     return 'O'
   }
+  // Fernbusse heißen im Datenstrom "FlixBus 198" oder "Hanover to Tetovo": fürs Schild kürzen
+  function short(k, line) {
+    if (k !== 'C') return line;
+    const m = /^flix\s*bus\s+(.+)$/i.exec(line); if (m) return 'Flix ' + m[1];
+    return line.length <= 6 ? line : 'Fernbus';
+  }
   function icon(c) {
     const f = c.col, st = dark ? '#0e1116' : '#fff';
     if (c.shape === 'train') { let r = ''; const n = Math.min(c.wag, 3);
@@ -60,7 +66,7 @@ window.HHVehicles = function (map, o = {}) {
       const sane = x => { if (!x.realTime) return true; const dl = (Date.parse(x.departure) - Date.parse(x.scheduledDeparture)) / 6e4; return dl <= 60 && dl >= -15 };
       segs = d.filter(x => x.polyline && known(x) && sane(x)).map(x => {
         const t = x.trips?.[0] || {}, line = t.routeShortName || '', k = catOf(x.mode, line), col = /^[0-9a-f]{6}$/i.test(x.routeColor || '') ? '#' + x.routeColor : null;
-        return { trip: t.tripId, line, cat: k, col: (CAT[k].shape === 'bus' ? null : col) || CAT[k].col, dep: Date.parse(x.departure), arr: Date.parse(x.arrival), delay: Math.round((Date.parse(x.departure) - Date.parse(x.scheduledDeparture)) / 6e4), rt: x.realTime, from: x.from?.name, to: x.to?.name, ll: decode(x.polyline) }
+        return { trip: t.tripId, line, lab: short(k, line), cat: k, col: (CAT[k].shape === 'bus' ? null : col) || CAT[k].col, dep: Date.parse(x.departure), arr: Date.parse(x.arrival), delay: Math.round((Date.parse(x.departure) - Date.parse(x.scheduledDeparture)) / 6e4), rt: x.realTime, from: x.from?.name, to: x.to?.name, ll: decode(x.polyline) }
       });
       o.onStatus && o.onStatus(`Stand ${new Date().toLocaleTimeString('de-DE')} · ${new Set(segs.map(s => s.trip)).size} Fahrten ${wide ? 'in ganz Hamburg' : 'im Ausschnitt'}`);
       draw();
@@ -100,7 +106,7 @@ window.HHVehicles = function (map, o = {}) {
           ctx.restore(); ctx.fillStyle = s.col
         }
         if (z >= 13 && s.line) badges.push({ x: hx, y: hy, a: h.a, t: s.line, col: s.col, late, d: s.delay, train: true, u: c.k === 'U' });
-      } else badges.push({ x: hx, y: hy, a: h.a, t: s.line, col: s.col, late, d: s.delay, dot: z < 14 && !focus, small: far });
+      } else badges.push({ x: hx, y: hy, a: h.a, t: s.lab, col: s.col, late, d: s.delay, dot: z < 14 && !focus, small: far });
       hits.push({ x: hx, y: hy, s });
     }
     const rank = g => g.tile ? 2 : g.train ? 1 : 0; badges.sort((p, q) => rank(p) - rank(q));  // Busse unten, Bahnen oben
@@ -157,7 +163,15 @@ window.HHVehicles = function (map, o = {}) {
   map.on('zoomstart', () => cv.style.visibility = 'hidden'); map.on('zoomend', () => cv.style.visibility = '');
   let mt; map.on('moveend', () => { clearTimeout(mt); mt = setTimeout(load, 400) });
   setInterval(load, 45e3);
-  setInterval(draw, matchMedia('(prefers-reduced-motion: reduce)').matches ? 5000 : 1000);
+  // Fahrzeuge flüssig bewegen: nah dran oft neu zeichnen (sichtbare Bewegung), weit weg selten (dort bewegt sich kaum ein Pixel).
+  // Im Hintergrund-Tab gar nicht. Bei "Bewegung reduzieren" nur alle 5 s.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastDraw = 0;
+  (function tick(t) {
+    const z = map.getZoom(), every = calm ? 5000 : z >= 15 ? 80 : z >= 14 ? 150 : z >= 13 ? 400 : 1000;
+    if (!document.hidden && on && t - lastDraw >= every) { lastDraw = t; draw() }
+    requestAnimationFrame(tick);
+  })(0);
   load();
   // Linienschild als HTML (für Listen und Routen): U-Bahn eckig wie bei der Hochbahn, sonst abgerundet
   function badge(line, k, col) { col = col || CAT[k]?.col || '#888'; return `<span class="lb${k === 'U' ? ' u' : ''}" style="display:inline-block;min-width:28px;padding:${k === 'U' ? '2px 6px' : '1px 6px'};border-radius:${k === 'U' ? '2px' : '9px'};background:${col};color:${lum(col) > .6 ? '#111' : '#fff'};font:700 12px/1.4 Archivo,system-ui;text-align:center;vertical-align:middle">${esc(line)}</span>` }

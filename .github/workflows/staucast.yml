@@ -105,7 +105,7 @@ jobs:
       - name: Datenstand sichern
         run: |
           cd data
-          printf 'heatmap.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
+          printf 'heatmap.json\njetzt.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
           git checkout -q --orphan "stand-${{ github.run_id }}"
           git add -A
           git commit -q -m "Datenstand $(date -u +%Y-%m-%dT%H:%MZ)"
@@ -120,6 +120,7 @@ jobs:
           [ -f CNAME ] && cp CNAME _site/ || true
           cp data/heatmap.json _site/data/
           [ -f data/unfaelle.json ] && cp data/unfaelle.json _site/data/ || true
+          [ -f data/jetzt.json ] && cp data/jetzt.json _site/data/ || true
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.auswerten.outputs.neu == 'true'
