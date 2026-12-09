@@ -37,7 +37,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif}
 #map{position:fixed;inset:0;background:#0e1116}
 .panel{position:fixed;z-index:500;top:14px;left:14px;width:340px;max-width:calc(100% - 28px);overflow-x:hidden;max-height:calc(100% - 28px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-h1{padding-right:96px;font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 2px;border-top:5px solid var(--accent);padding-top:10px}
+h1{padding-right:96px;font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 2px;border-top:5px solid var(--accent);padding-top:10px}h1 .logo{width:24px;height:24px;vertical-align:-3px;margin-right:8px}
 .sub{color:var(--mute);font-size:13px;margin:0 0 12px}
 .hm{display:block;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:rgba(228,0,43,.14);border:1px solid rgba(228,0,43,.45);color:inherit;font-weight:700;font-size:14px;text-decoration:none}
 .hm:hover{background:rgba(228,0,43,.24)}
@@ -111,7 +111,7 @@ details.more .grp:first-of-type{border-top:0}
 <aside class="panel" id="panel">
  <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="index.html" aria-current="page">Live-Karte</a><a href="heatmap.html">Heatmap</a></nav>
  <button class="tog" id="tog" type="button" aria-expanded="true">Einklappen</button>
- <h1>Staucast</h1>
+  <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Staucast</h1>
  <p class="sub">Busse, Bahnen und Straßen in Hamburg, live</p>
  <div class="body">
   <input class="q" id="lineQ" type="search" placeholder="Linie suchen, z. B. U3, X22, 5" aria-label="Linie suchen" autocomplete="off">

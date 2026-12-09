@@ -32,7 +32,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif}
 #map{position:fixed;inset:0;background:#0e1116}
 .panel{position:fixed;z-index:500;top:14px;left:14px;width:400px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-h1{font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 4px;border-top:5px solid var(--accent);padding-top:10px}
+h1{font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 4px;border-top:5px solid var(--accent);padding-top:10px}h1 .logo{width:24px;height:24px;vertical-align:-3px;margin-right:8px}
 .sub{color:var(--mute);font-size:13px;margin:0 0 10px}.sub a{color:inherit}
 label.f{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
 .inp{position:relative}
@@ -80,7 +80,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel">
  <nav class="pnav" aria-label="Seiten"><a href="route.html" aria-current="page">Route</a><a href="index.html">Live-Karte</a><a href="heatmap.html">Heatmap</a></nav>
- <h1>Route bei jedem Wetter</h1>
+  <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Route bei jedem Wetter</h1>
  <p class="sub">Bahn, Bus, Rad oder Auto – was ist bei diesem Wetter schneller?</p>
  <label class="f" for="qA">Von</label>
  <div class="inp"><input id="qA" autocomplete="off" placeholder="Haltestelle, Ort oder Adresse" role="combobox" aria-expanded="false" aria-controls="sA"><button class="star" type="button" id="stA" aria-label="Start merken" title="Start merken" disabled>☆</button><button class="pin" style="background:#2ea836" tabindex="-1" aria-hidden="true">A</button><ul class="sugg" id="sA" role="listbox" hidden></ul></div>
