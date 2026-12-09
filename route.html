@@ -20,6 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
 <meta name="twitter:card" content="summary_large_image">
+<script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="vendor/fonts/archivo.css">
@@ -88,15 +89,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <div class="inp"><input id="qB" autocomplete="off" placeholder="Haltestelle, Ort oder Adresse" role="combobox" aria-expanded="false" aria-controls="sB"><button class="star" type="button" id="stB" aria-label="Ziel merken" title="Ziel merken" disabled>☆</button><button class="pin" style="background:#e4002b" tabindex="-1" aria-hidden="true">B</button><ul class="sugg" id="sB" role="listbox" hidden></ul></div>
  <div class="savebox" id="saveBox" hidden><input id="saveName" maxlength="30" aria-label="Name für den Ort" placeholder="Name, z. B. Zuhause"><button class="ok" type="button" id="saveOk">Merken</button><button type="button" id="saveNo">Abbrechen</button></div>
  <div class="favs" id="favs" aria-label="Gemerkte Orte"></div>
- <p class="hint">Oder auf die Karte klicken: erster Klick Start, zweiter Ziel. Mit ☆ merkst du dir einen Ort; er bleibt nur in diesem Browser gespeichert.</p>
+ <p class="hint nur-experte">Oder auf die Karte klicken: erster Klick Start, zweiter Ziel. Mit ☆ merkst du dir einen Ort; er bleibt nur in diesem Browser gespeichert.</p>
  <label class="f" for="when">Abfahrt</label>
  <input type="datetime-local" id="when">
- <label class="f">Wetter</label>
- <div class="seg" id="wxSel" role="group" aria-label="Wetter"><button data-v="auto" aria-pressed="true">Vorhersage</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee</button><button data-v="hitze" aria-pressed="false">Hitze</button></div>
+ <label class="f nur-experte">Wetter</label>
+ <div class="seg nur-experte" id="wxSel" role="group" aria-label="Wetter"><button data-v="auto" aria-pressed="true">Vorhersage</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee</button><button data-v="hitze" aria-pressed="false">Hitze</button></div>
  <button class="go" id="go" disabled>Routen vergleichen</button>
  <div id="wxBox"></div>
  <div id="res"></div>
- <p class="warn" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
+ <p class="warn nur-experte" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
  <details class="src"><summary>Was ist Staucast?</summary><p>Gib Start und Ziel in Hamburg ein und vergleiche Bahn und Bus, Fahrrad und Auto. Staucast rechnet mit der Wettervorhersage und mit Verspätungen und Staus, die wir selbst in Hamburg gemessen haben – so siehst du, ob sich bei Regen oder Schnee ein anderes Verkehrsmittel lohnt.</p><p>Mehr: <a href="./">Live-Karte mit allen Bussen und Bahnen</a> und <a href="heatmap.html">Heatmap der Verspätungen und Staus</a>.</p></details>
  <details class="src"><summary>Quellen und Lizenzen</summary><ul>
   <li>Bus, Bahn, Rad-Route, Ortssuche: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>); <a href="https://transitous.org/sources/" target="_blank" rel="noopener">alle Quellen</a></li>
@@ -318,7 +319,7 @@ async function run(){
 }
 const COL={pt:'#2f7fd8',bike:'#2ea836',car:'#f39200'};
 const sumLine=a=>{a=a.filter(Boolean);return a.length?`<div class="sum">${a.map(([c,t])=>`<span${c?` class="${c}"`:''}>${t}</span>`).join('')}</div>`:''};
-const more=a=>{a=a.filter(Boolean);return a.length?`<details onclick="event.stopPropagation()"><summary>Details</summary>${a.map(n=>`<p class="note">${n}</p>`).join('')}</details>`:''};
+const more=a=>{a=a.filter(Boolean);return a.length?`<details class="x-auf" onclick="event.stopPropagation()"><summary>Details</summary>${a.map(n=>`<p class="note">${n}</p>`).join('')}</details>`:''};
 function render(wx,miss=[]){const W=WXN[wx],wet=wx!=='trocken';
  const fastest=Math.min(...results.map(r=>r.exp));
  $('res').innerHTML=results.map((r,i)=>{const best=r.exp<=fastest+.5;let body='';
@@ -359,6 +360,8 @@ function drawRoutes(sel){
  if(all.length)map.fitBounds(L.latLngBounds(r.pts.length?r.pts:all),innerWidth>600?{paddingTopLeft:[440,40],paddingBottomRight:[60,40],maxZoom:15}:{paddingTopLeft:[30,30],paddingBottomRight:[30,innerHeight*.6],maxZoom:15});
 }
 }
+// Einfacher Modus: Wetterwahl ist ausgeblendet, also zurück auf die Vorhersage.
+addEventListener('modus',e=>{if(e.detail.experte)return;const b=document.querySelector('#wxSel [data-v="auto"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click()});
 </script>
 <script src="zaehler.js" defer></script>
 </body>

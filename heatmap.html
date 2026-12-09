@@ -20,6 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
 <meta name="twitter:card" content="summary_large_image">
+<script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="vendor/fonts/archivo.css">
@@ -119,7 +120,7 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
  <p class="q-now" id="qNow"></p>
  <div class="find" id="answer" aria-live="polite" hidden></div>
  <div id="filters">
-  <details class="opt" id="fine"><summary>Genauer einstellen <span class="cur" id="fineCur"></span></summary>
+  <details class="opt nur-experte" id="fine"><summary>Genauer einstellen <span class="cur" id="fineCur"></span></summary>
   <p class="lab">Wetter</p>
   <div class="seg" data-f="wx"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee, Glätte</button><button data-v="hitze" aria-pressed="false">Hitze</button><button data-v="diff" aria-pressed="false">Regen minus trocken</button></div>
   <p class="lab">Tageszeit</p>
@@ -127,17 +128,18 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <p class="lab">Tage</p>
   <div class="seg" data-f="dt"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="werktag" aria-pressed="false">Werktage</button><button data-v="ferien" aria-pressed="false">Ferien</button><button data-v="wochenende" aria-pressed="false">Wochenende, Feiertag</button></div>
   </details>
-  <div class="kpis" id="kpis"></div>
+  <div class="kpis nur-experte" id="kpis"></div>
   <div class="scale" id="scale"></div>
-  <p class="warn" id="warn"></p>
+  <p class="warn nur-experte" id="warn"></p>
   <p class="lab" id="topLab">Größter Zeitverlust (Halt zu Halt)</p>
-  <ol class="top" id="top"></ol>
+  <ol class="top kurz" id="top"></ol>
  </div>
  <div id="rad" hidden>
   <div class="find" id="radFind"></div>
   <p class="lab">Radfahrer pro Stunde, Werktage, Mittel</p>
   <div class="legend" id="radLegend"></div>
   <div class="fig"><svg id="radChart" role="img" aria-label="Radfahrer pro Stunde bei trockenem Wetter, Regen, Schnee und Hitze"></svg></div>
+  <div class="nur-experte">
   <p class="lab">Radfahrer pro Tag an den Zählstellen</p>
   <div class="find" id="dtvFind" style="border-color:#2ea836">Lade Zählstellen (dauert ein paar Sekunden) …</div>
   <div class="scale" id="dtvScale"></div>
@@ -145,17 +147,18 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <p class="lab">Radfahrer pro Stunde nach Temperatur (trocken, werktags 7–19 Uhr)</p>
   <div id="tempBars"></div>
   <p class="warn" id="radNote"></p>
+  </div>
  </div>
  <div id="kfz" hidden>
   <div class="find" id="kfzFind" style="border-color:#e4002b">Lade Zählstellen (dauert ein paar Sekunden) …</div>
   <div class="scale" id="kfzScale"></div>
   <p class="lab">Meiste Autos pro Tag</p>
-  <ol class="top" id="kfzTop"></ol>
-  <p class="warn">Durchschnittliche Kfz pro Tag (Montag bis Sonntag) im Jahresmittel, gemessen mit Induktionsschleifen, Infrarot oder von Hand. Kreisgröße = Kfz pro Tag, Farbe = Veränderung seit dem ersten Messjahr der Stelle (blau weniger, rot mehr). Enthalten sind Stadtstraßen und Autobahnabschnitte; die Autobahnen führen die Liste an. Live-Werte gibt es offen nicht.</p>
+  <ol class="top kurz" id="kfzTop"></ol>
+  <p class="warn nur-experte">Durchschnittliche Kfz pro Tag (Montag bis Sonntag) im Jahresmittel, gemessen mit Induktionsschleifen, Infrarot oder von Hand. Kreisgröße = Kfz pro Tag, Farbe = Veränderung seit dem ersten Messjahr der Stelle (blau weniger, rot mehr). Enthalten sind Stadtstraßen und Autobahnabschnitte; die Autobahnen führen die Liste an. Live-Werte gibt es offen nicht.</p>
  </div>
  <div id="unf" hidden>
   <div class="find" id="unfFind">Lade Unfalldaten …</div>
-  <details class="opt" id="ufine"><summary>Genauer einstellen <span class="cur" id="ufineCur"></span></summary>
+  <details class="opt nur-experte" id="ufine"><summary>Genauer einstellen <span class="cur" id="ufineCur"></span></summary>
   <p class="lab">Straße</p>
   <div class="seg" data-f="ustr"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="0" aria-pressed="false">Trocken</button><button data-v="1" aria-pressed="false">Nass</button><button data-v="2" aria-pressed="false">Glatt</button></div>
   <p class="lab">Jahre</p>
@@ -167,14 +170,14 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <p class="lab">Tage</p>
   <div class="seg" data-f="udt"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="werktag" aria-pressed="false">Werktage</button><button data-v="wochenende" aria-pressed="false">Wochenende</button></div>
   </details>
-  <div class="kpis" id="unfKpis"></div>
+  <div class="kpis nur-experte" id="unfKpis"></div>
   <div class="scale" id="unfScale"></div>
   <div class="dots" id="unfDots"></div>
   <p class="lab">Unfall-Schwerpunkte</p>
-  <ol class="top" id="unfTop"></ol>
-  <p class="warn" id="unfNote"></p>
+  <ol class="top kurz" id="unfTop"></ol>
+  <p class="warn nur-experte" id="unfNote"></p>
  </div>
- <details class="opt"><summary>Live darüber legen <span class="cur" id="liveCur"></span></summary>
+ <details class="opt nur-experte"><summary>Live darüber legen <span class="cur" id="liveCur"></span></summary>
   <label class="live"><input type="checkbox" id="liveOn"> Busse und Bahnen <span id="liveN"></span></label>
   <div class="chips" id="chips"></div>
   <label class="live"><input type="checkbox" id="rwOn"> Baustellen <span id="rwN" style="margin-left:auto;font-weight:400;color:var(--mute);font-size:13px"></span></label>
@@ -543,9 +546,11 @@ $('liveOn').onchange=e=>{V.setOn(e.target.checked);$('chips').hidden=!e.target.c
 V.setOn(false);$('chips').hidden=true;$('liveCur').textContent='aus'; // ruhiger Start: Live-Fahrzeuge erst auf Wunsch
 fetch('data/heatmap.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;
  const f=s=>s?new Date(s).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
- $('meta').innerHTML=`Aufzeichnung ${f(d.range[0])} bis ${f(d.range[1])} · ausgewertet ${f(d.built)}<br>Quellen und Lizenzen: ganz unten im Bogen`;
+ $('meta').classList.add('nur-experte');$('meta').innerHTML=`Aufzeichnung ${f(d.range[0])} bis ${f(d.range[1])} · ausgewertet ${f(d.built)}<br>Quellen und Lizenzen: ganz unten im Bogen`;
  renderFacts();draw();loadUnf()}).catch(e=>{$('meta').textContent='Keine Auswertung gefunden. Erst "python aggregate.py" ausführen. ('+e.message+')'});
 }
+// Einfacher Modus: Feineinstellungen sind ausgeblendet, also auf „Alle“ zurücksetzen (Jahr bleibt).
+addEventListener('modus',e=>{if(e.detail.experte)return;document.querySelectorAll('#fine .seg, #ufine .seg:not([data-f="ujahr"])').forEach(g=>{const b=g.querySelector('[data-v="alle"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click()})});
 </script>
 <script src="zaehler.js" defer></script>
 </body>

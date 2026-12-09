@@ -21,6 +21,7 @@
 <meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://staucast.de/#website", "url": "https://staucast.de/", "name": "Staucast", "inLanguage": "de"}, {"@type": "WebApplication", "name": "Staucast", "url": "https://staucast.de/", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": "Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen, Parkhäuser und Leihräder – kostenlos und ohne Anmeldung.", "inLanguage": "de", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "areaServed": {"@type": "City", "name": "Hamburg"}, "image": "https://staucast.de/og.png"}]}</script>
+<script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="vendor/fonts/archivo.css">
@@ -115,7 +116,7 @@ details.more .grp:first-of-type{border-top:0}
  <p class="sub">Busse, Bahnen und Straßen in Hamburg, live</p>
  <div class="body">
   <input class="q" id="lineQ" type="search" placeholder="Linie suchen, z. B. U3, X22, 5" aria-label="Linie suchen" autocomplete="off">
-  <div class="status" id="status">Lade Daten …</div>
+  <div class="status nur-experte" id="status">Lade Daten …</div>
   <div class="grp"><h2>Was soll die Karte zeigen?</h2><div id="modes"></div>
    <label class="row"><input type="checkbox" id="markLate"> Verspätete hervorheben (ab 3 min) <span class="n" id="lateN"></span></label></div>
   <details class="more" id="more"><summary>Weitere Ebenen <span class="n" id="moreN"></span></summary>
