@@ -7,6 +7,9 @@ window.HHBase = function (map, o = {}) {
   const gl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch (e) { return false } })();
   if (gl && L.maplibreGL) {
     return L.maplibreGL({
+      // Hintergrund mit höchstens 1,25-facher Pixeldichte zeichnen: auf hochauflösenden Bildschirmen sonst
+      // viermal so viele Pixel, das bremst eingebaute Grafikchips stark (Karte ruckelt). Fahrzeuge bleiben scharf.
+      pixelRatio: Math.min(devicePixelRatio || 1, 1.25),
       style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`,
       attribution: `<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · Daten ${OSM}`,
     }).addTo(map);
