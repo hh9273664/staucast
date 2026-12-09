@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>
+@font-face{font-family:Archivo;src:url(../../vendor/fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+body{margin:0;width:1260px;background:#0b0e12;color:#e9edf2;font-family:Archivo,sans-serif;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:24px;box-sizing:border-box}
+.col{background:#12161c;border:1px solid #2a3039;border-radius:14px;padding:16px}
+.k{font:800 22px Archivo;margin:0 0 4px}.d{color:#98a2ae;font-size:14px;margin:0 0 14px;min-height:38px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.c{border:1px solid #2a3039;border-radius:10px;padding:10px}
+.c .l{font:700 11px Archivo;letter-spacing:.5px;color:#98a2ae;text-transform:uppercase}
+.c .n{font:800 30px Archivo;font-stretch:112%}.c .t{font-size:13px;color:#c9d0d8}
+.s{display:flex;gap:10px;align-items:flex-start;border:1px solid #2a3039;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.s .i{font-size:24px;line-height:1}.s b{display:block;font-size:16px}.s span{font-size:13px;color:#98a2ae}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.v{border:1px solid #2a3039;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.v .l{font:700 11px Archivo;letter-spacing:.5px;color:#98a2ae;text-transform:uppercase}
+.icons{font-size:15px;letter-spacing:1px}.dim{opacity:.22}
+.bar{height:10px;border-radius:5px;background:#2a3039;overflow:hidden}.bar i{display:block;height:100%}
+.v .t{font-size:13px;color:#c9d0d8}.v b{font-size:15px}
+</style></head><body>
+<div class="col"><p class="k">Jetzt</p><p class="d">Vier große Zahlen, jede mit eigener Einheit</p>
+<div class="g">
+<div class="c" style="border-color:#9b1520;background:#1e1215"><div class="l">Bus und Bahn</div><div class="n">84 %</div><div class="t">der Abfahrten pünktlich</div></div>
+<div class="c"><div class="l">Straße</div><div class="n">11 %</div><div class="t">der Straßen dicht oder gestaut</div></div>
+<div class="c"><div class="l">Rad bei Regen</div><div class="n">−30 %</div><div class="t">Radfahrer bei Regen</div></div>
+<div class="c"><div class="l">Rad-Unfälle</div><div class="n">2.867</div><div class="t">mit Verletzten 2025</div></div>
+</div></div>
+
+<div class="col"><p class="k">Idee A – Ampel-Sätze</p><p class="d">Ein Satz pro Thema, Ampelfarbe als Urteil, Zahl nur klein dahinter</p>
+<div class="s"><span class="i">🚌</span><div><b><span class="dot" style="background:#2ea836"></span>Busse meist pünktlich</b><span>8 von 10 Abfahrten</span></div></div>
+<div class="s"><span class="i">🚗</span><div><b><span class="dot" style="background:#2ea836"></span>Straßen meist frei</b><span>Stau auf etwa jeder 10. Straße</span></div></div>
+<div class="s"><span class="i">🌧️</span><div><b><span class="dot" style="background:#f39200"></span>Bei Regen weniger Radler</b><span>etwa ein Drittel bleibt weg</span></div></div>
+<div class="s"><span class="i">🚲</span><div><b><span class="dot" style="background:#e4002b"></span>Fast 8 Rad-Unfälle am Tag</b><span>mit Verletzten, 2025 in Hamburg</span></div></div>
+</div>
+
+<div class="col"><p class="k">Idee B – Bilder statt Prozente</p><p class="d">Kleine Grafik zeigt die Größe, ein kurzer Satz erklärt sie</p>
+<div class="g">
+<div class="v"><div class="l">Bus und Bahn</div><div class="icons">🟢🟢🟢🟢🟢🟢🟢🟢<span class="dim">🟢🟢</span></div><div class="t"><b>8 von 10</b> pünktlich</div></div>
+<div class="v"><div class="l">Straße</div><div class="bar"><i style="width:11%;background:#e4002b"></i></div><div class="t"><b>jede 10.</b> Straße im Stau</div></div>
+<div class="v"><div class="l">Rad bei Regen</div><div class="icons">🚲🚲🚲🚲🚲🚲🚲<span class="dim">🚲🚲🚲</span></div><div class="t"><b>3 von 10</b> bleiben weg</div></div>
+<div class="v"><div class="l">Rad-Unfälle</div><div class="icons">🚑🚑🚑🚑🚑🚑🚑<span class="dim">🚑</span></div><div class="t"><b>≈ 8</b> pro Tag</div></div>
+</div></div>
+</body></html>
