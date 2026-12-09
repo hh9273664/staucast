@@ -140,6 +140,8 @@ def cell(t):
 # ---------- Stau
 snaps = [0] * len(CELLS)
 jamsum = [0] * len(CELLS)        # Summe der gestauten Abschnitte (für Netz-Anteil)
+share_sum = [0.0] * len(CELLS)   # Summe der Anteile dicht bis gestaut je Abfrage
+share_n = [0] * len(CELLS)
 seg_jam = defaultdict(lambda: [0] * len(CELLS))
 seg_heavy = defaultdict(lambda: [0] * len(CELLS))  # zäh/gestaut
 netsize = [0] * len(CELLS)
@@ -149,6 +151,9 @@ for s in jl("traffic-*.jsonl"):
         continue
     snaps[c] += 1
     netsize[c] += s.get("n", 0)
+    if "c" in s and s.get("n"):  # Anteil dicht bis gestaut, vergleichbar mit der Live-Zählung
+        share_sum[c] += sum(s["c"]) / s["n"]
+        share_n[c] += 1
     jamsum[c] += len(s["jam"])
     for sid, k in s["jam"].items():
         seg_jam[sid][c] += 1
@@ -425,7 +430,7 @@ out = {
     "built": dt.datetime.now(TZ).isoformat(timespec="minutes"),
     "cells": [list(c) for c in CELLS],
     "range": [first, last],
-    "snaps": snaps, "netsize": netsize, "jamsum": jamsum, "bus": bus_tot,
+    "snaps": snaps, "netsize": netsize, "jamsum": jamsum, "jamshare": [round(a / n, 4) if n else None for a, n in zip(share_sum, share_n)], "jamshare_n": share_n, "bus": bus_tot,
     "traffic": traffic_out, "pairs": bus_out, "bike": bike,
     "lines": [{"l": l, "k": line_cat.get(l), "n": trim(line_n[l]), "d": trim(line_d[l]), "x": trim(line_late[l]), "v": trim(line_loss[l])} for l in line_n],
     "roadworks": roadworks,

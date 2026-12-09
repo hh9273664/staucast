@@ -161,5 +161,5 @@ window.HHVehicles = function (map, o = {}) {
   load();
   // Linienschild als HTML (für Listen und Routen): U-Bahn eckig wie bei der Hochbahn, sonst abgerundet
   function badge(line, k, col) { col = col || CAT[k]?.col || '#888'; return `<span class="lb${k === 'U' ? ' u' : ''}" style="display:inline-block;min-width:28px;padding:${k === 'U' ? '2px 6px' : '1px 6px'};border-radius:${k === 'U' ? '2px' : '9px'};background:${col};color:${lum(col) > .6 ? '#111' : '#fff'};font:700 12px/1.4 Archivo,system-ui;text-align:center;vertical-align:middle">${esc(line)}</span>` }
-  return { positions, badge, CATS, CAT, icon, draw, load, setOn(v) { on = v; if (v) load(); draw() } };
+  return { positions, badge, catOf, CATS, CAT, icon, draw, load, setOn(v) { on = v; if (v) load(); draw() } };
 };

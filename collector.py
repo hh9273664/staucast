@@ -122,6 +122,13 @@ def collect_traffic(now):
             break
     new_geo = False
     jam, ts = {}, None
+    # Anteil je Zustand über alle gelieferten Datensätze (die Stadt liefert Abschnitte teils doppelt, mit zwei
+    # Zeitständen; der Anteil ist davon kaum betroffen und lässt sich mit der Live-Zählung der Karte vergleichen)
+    raw = [0, 0, 0]
+    for f in feats:
+        c = CLS.get((f.get("properties") or {}).get("zustandsklasse"))
+        if c:
+            raw[c - 2] += 1
     for f in feats:
         sid = str(f["id"])
         p = f.get("properties", {})
@@ -136,7 +143,7 @@ def collect_traffic(now):
             jam[sid] = c
     if new_geo:
         save_json("segments.json", segments)
-    append(f"traffic-{now:%Y-%m-%d}.jsonl", {"t": iso(now), "src": ts, "n": len(feats), "jam": jam})
+    append(f"traffic-{now:%Y-%m-%d}.jsonl", {"t": iso(now), "src": ts, "n": len(feats), "c": raw, "jam": jam})
     return len(feats), len(jam)
 
 
