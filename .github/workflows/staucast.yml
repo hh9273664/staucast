@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
   pages: write
   id-token: write
 
@@ -51,11 +52,51 @@ jobs:
       - name: Abgeschlossene Tage packen
         run: python pflege.py
 
+      - name: Wach bleiben (GitHub schaltet geplante Läufe sonst nach 60 Tagen ohne Änderung ab)
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # sonntags gegen 3 Uhr UTC: Workflow erneut einschalten, das setzt die 60-Tage-Frist zurück
+          if [ "$(date -u +%u)" = 7 ] && [ "$(date -u +%H)" = 03 ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/staucast.yml/enable" && echo "Workflow bleibt aktiv"
+          fi
+
+      - name: Unfallatlas prüfen (einmal im Monat, neues Jahr erscheint meist im Sommer)
+        id: unfall
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || { [ "$(date -u +%d)" = 01 ] && [ "$(date -u +%H)" = 04 ] && [ ! -f data/.unfall-$(date -u +%Y%m) ]; }; then
+            python - <<'PY' && echo "neu=true" >> "$GITHUB_OUTPUT" || echo "kein neues Jahr"
+          import json, sys, urllib.request
+          idx = json.load(urllib.request.urlopen(urllib.request.Request(
+              "https://www.opengeodata.nrw.de/produkte/transport_verkehr/unfallatlas/index.json",
+              headers={"User-Agent": "staucast/1.0 (+https://staucast.de)"}), timeout=60))
+          years = [int(d["name"].replace("Unfallorte", "")) for d in idx["datasets"] if d["name"].replace("Unfallorte", "").isdigit()]
+          try:
+              have = max(r[2] for r in json.load(open("data/unfaelle.json"))["rows"])
+          except Exception:
+              have = 0
+          print("Unfallatlas bis", max(years), "- vorhanden bis", have)
+          sys.exit(0 if max(years) > have else 1)
+          PY
+            touch data/.unfall-$(date -u +%Y%m)
+          fi
+
+      - name: Unfälle neu laden
+        if: steps.unfall.outputs.neu == 'true'
+        run: |
+          old=$(python -c "import json;print(len(json.load(open('data/unfaelle.json'))['rows']))" 2>/dev/null || echo 0)
+          cp data/unfaelle.json /tmp/unfaelle.alt 2>/dev/null || true
+          python unfaelle.py || true
+          new=$(python -c "import json;print(len(json.load(open('data/unfaelle.json'))['rows']))" 2>/dev/null || echo 0)
+          # Fehlt etwas (Download-Fehler), alten Stand behalten
+          if [ "$new" -le "$old" ]; then echo "Neuer Stand unvollständig ($new <= $old), behalte alten"; cp /tmp/unfaelle.alt data/unfaelle.json 2>/dev/null || true; fi
+
       - name: Auswerten (etwa stündlich und bei jeder Änderung am Code)
         id: auswerten
         run: |
           now=$(date +%s); last=$(cat data/.auswertung 2>/dev/null || echo 0)
-          if [ "${{ github.event_name }}" != "schedule" ] || [ $((now - last)) -ge 3300 ]; then
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.unfall.outputs.neu }}" = "true" ] || [ $((now - last)) -ge 3300 ]; then
             python aggregate.py
             echo "$now" > data/.auswertung
             echo "neu=true" >> "$GITHUB_OUTPUT"

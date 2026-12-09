@@ -71,7 +71,7 @@ ol.top li.sep{cursor:default;color:var(--mute);font-size:12px;border-top:none;pa
 <body>
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel">
- <nav class="pnav" aria-label="Seiten"><a href="index.html">Live-Karte</a><a href="heatmap.html" aria-current="page">Heatmap</a><a href="route.html">Route</a></nav>
+ <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="index.html">Live-Karte</a><a href="heatmap.html" aria-current="page">Heatmap</a></nav>
  <h1>Wo Hamburg Zeit verliert</h1>
  <p class="sub" id="meta">Lade Auswertung …</p>
  <div class="tabs" id="tabs" role="group" aria-label="Ansicht">
@@ -349,7 +349,8 @@ function loadUnf(){
  if(U||uLoading)return;uLoading=true;
  fetch('data/unfaelle.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{U=d.rows;
   const ys=[...new Set(U.map(r=>r[2]))].sort(),last=ys[ys.length-1];
-  $('ujahr').innerHTML=`<button data-v="alle" aria-pressed="true">${ys[0]}–${last}</button><button data-v="3" aria-pressed="false">Letzte 3 Jahre</button><button data-v="${last}" aria-pressed="false">${last}</button>`;
+  if(st.ujahr==='alle')st.ujahr=String(last); // Standard: neuestes Jahr
+  $('ujahr').innerHTML=[['alle',`${ys[0]}–${last}`],['3','Letzte 3 Jahre'],[String(last),String(last)]].map(([v,t])=>`<button data-v="${v}" aria-pressed="${st.ujahr===v}">${t}</button>`).join('');
   if(st.view==='unf')draw()}).catch(e=>{$('unfFind').textContent='Keine Unfalldaten gefunden. Erst "python unfaelle.py" ausführen. ('+e.message+')'});
 }
 function stopNear(lat,lon){ // nächste Haltestelle aus den Bus-Abschnitten, als Ortsangabe
@@ -371,6 +372,7 @@ function drawUnf(){
   c.n++;c.la+=r[0];c.lo+=r[1];if(r[7]>=1)c.wet++;if(r[6]<=2)c.sev++;if(r[6]===1)c.dead++;if(r[8]===2)c.dark++}
  const list=[...cells.values()].sort((a,b)=>a.n-b.n),ns=list.map(c=>c.n),ref=Math.max(3,ns[Math.floor(ns.length*.98)]||1);
  const nyears=new Set(rows.map(r=>r[2])).size||1;
+ const prevN=(()=>{if(!rows.length)return 0;const py=rows[0][2]-1;return U.filter(r=>r[2]===py&&(st.ukat==='alle'||r[6]<=2)&&(st.utb==='alle'||TBH(r[4])===st.utb)&&(st.udt==='alle'||((r[5]===1||r[5]===7)?'wochenende':'werktag')===st.udt)&&(st.ustr==='alle'||String(r[7])===st.ustr)).length})();
  for(const c of list){const la=c.la/c.n,lo=c.lo/c.n,t=c.n/ref;
   L.circleMarker([la,lo],{renderer:rend,radius:Math.max(2.5,Math.min(16,(z>=14?2.5:2)+Math.sqrt(c.n)*(z>=14?2:1.4))),weight:.6,color:'rgba(0,0,0,.5)',fillColor:heat(Math.min(1,t)),fillOpacity:.85})
    .bindPopup(()=>`<b>${c.n} Rad-Unfall${c.n>1?'e':''}</b> ${esc(stopNear(la,lo))}<br>davon ${c.wet} auf nasser oder glatter Straße<br>${c.sev-c.dead} schwer verletzt${c.dead?` · <b>${c.dead} verstorben</b>`:''} · ${c.dark} bei Dunkelheit`).addTo(layer)}
@@ -387,7 +389,7 @@ function drawUnf(){
   new Sq([r[0],r[1]],{renderer:rend,radius:(rs+2.5)/2,weight:0,fillColor:'#e4002b',fillOpacity:1,interactive:false}).addTo(layer)}
  // Kennzahlen
  const n=rows.length,wetN=base.filter(r=>r[7]>=1).length,sev=rows.filter(r=>r[6]<=2).length,dark=rows.filter(r=>r[8]===2).length,dead=rows.filter(r=>r[6]===1).length;
- $('unfKpis').innerHTML=[[fmt(n),'Unfälle mit Rad, Verletzte'],[fmt(n/nyears),'pro Jahr im Mittel'],[DOT+fmt(sev-dead),'Unfälle mit schwer Verletzten'],[DEAD+fmt(dead),'Unfälle, bei denen ein Mensch verstorben ist']].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
+ $('unfKpis').innerHTML=[[fmt(n),'Unfälle mit Rad, Verletzte'],(nyears===1&&prevN?[Math.abs(n/prevN-1)<.01?'gleich':(n>=prevN?'+':'')+fmt((n/prevN-1)*100)+' %',`gegenüber ${rows[0][2]-1} (${fmt(prevN)})`]:[fmt(n/nyears),'pro Jahr im Mittel']),[DOT+fmt(sev-dead),'Unfälle mit schwer Verletzten'],[DEAD+fmt(dead),'Unfälle, bei denen ein Mensch verstorben ist']].map(([b,s])=>`<div class="kpi"><b${kpair(b)}</b><span>${s}</span></div>`).join('');
  const wetShare=base.length?wetN/base.length*100:null;
  const iceN=base.filter(r=>r[7]===2).length;const rf=D.bike?.ref,sd=rf?.schnee?.[0]&&rf?.kalt?.[0]?(1-rf.schnee[0]/rf.kalt[0])*100:null;
  $('unfFind').innerHTML=st.ustr==='alle'?`<b>${fmt(wetShare)} % der Rad-Unfälle</b> passieren auf nasser oder glatter Straße. Die übrigen ${fmt(100-wetShare)} % bei trockenem Wetter, dann sind aber auch viel mehr Radfahrer unterwegs.`+(iceN?` ❄ ${fmt(iceN)} Unfälle geschahen auf <b>winterglatter Straße</b> (Filter „Glatt“) – wenig, weil bei Schnee kaum jemand Rad fährt.`:'')
