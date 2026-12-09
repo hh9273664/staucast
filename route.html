@@ -235,6 +235,28 @@ async function crashesAlong(pts){
 function rwAlong(leg){const R=D?.roadworks;if(!R?.items?.length||!leg.legGeometry)return[];const pts=decode(leg.legGeometry.points,leg.legGeometry.precision||7);
  return R.items.filter(x=>pts.some(p=>Math.abs(p[0]-x.ll[0])<.0012&&Math.abs(p[1]-x.ll[1])<.002&&distM(p,x.ll)<80)).map(x=>({...x,own:x.lines.includes(leg.routeShortName),extra:Math.max(0,x.loss-R.far)})).sort((a,b)=>b.extra-a.extra)}
 
+// ---------- Bus und Bahn. Transitous kennt Hamburgs Busse und U-Bahnen nur wenige Tage im Voraus, danach
+// fehlen sie (S-Bahn und Fernzüge reichen weiter). Liegt die Fahrt weiter weg, zusätzlich denselben Wochentag
+// zur selben Uhrzeit in der Vergangenheit abfragen und dessen Fahrplan auf das gewünschte Datum verschieben.
+const LOCAL=new Set(['BUS','SUBWAY','TRAM','FERRY','COACH']);
+const nLocal=d=>(d?.itineraries||[]).reduce((n,i)=>n+i.legs.filter(l=>LOCAL.has(l.mode)).length,0);
+function shiftTimes(o,ms){
+ if(Array.isArray(o))return o.map(x=>shiftTimes(x,ms));
+ if(o&&typeof o==='object'){const r={};for(const[k,v]of Object.entries(o))r[k]=typeof v==='string'&&/Time$|^(arrival|departure|scheduledArrival|scheduledDeparture)$/.test(k)&&/^\d{4}-\d\d-\d\dT/.test(v)?new Date(Date.parse(v)+ms).toISOString():shiftTimes(v,ms);
+  if('realTime'in r){r.realTime=false;for(const[a,b]of[['startTime','scheduledStartTime'],['endTime','scheduledEndTime']])if(r[b])r[a]=r[b]}
+  return r}
+ return o}
+let ptRef=null;
+async function ptPlan(from,to,t){
+ ptRef=null;
+ const q=x=>fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${x.toISOString()}&numItineraries=4`).then(r=>r.json());
+ const ahead=t-Date.now();
+ if(ahead<36*36e5)return q(t);
+ const wk=7*864e5,back=Math.ceil((ahead-12*36e5)/wk)*wk,ref=new Date(t-back);
+ const[a,b]=await Promise.all([q(t),q(ref).catch(()=>null)]);
+ if(b&&nLocal(a)===0&&nLocal(b)>0){ptRef=ref;return shiftTimes(b,back)}
+ return a}
+
 // ---------- Wetter zur Abfahrt (DWD-Vorhersage über Bright Sky)
 async function forecast(lat,lon,t){
  const day=t.toISOString().slice(0,10),next=new Date(t.getTime()+864e5).toISOString().slice(0,10);
@@ -262,7 +284,7 @@ async function run(){
  const from=`${P.A.lat},${P.A.lon}`,to=`${P.B.lat},${P.B.lon}`,iso=t.toISOString();
  const [fc,pt,bike,car]=await Promise.allSettled([
   forecast(P.A.lat,P.A.lon,t),
-  fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${iso}&numItineraries=4`).then(r=>r.json()),
+  ptPlan(from,to,t),
   fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${iso}&directModes=BIKE&transitModes=&maxDirectTime=10800`).then(r=>r.json()),
   carRoute(P.A,P.B,iso)]);
  go.disabled=false;go.textContent='Routen vergleichen';
@@ -338,6 +360,7 @@ function render(wx,miss=[]){const W=WXN[wx],wet=wx!=='trocken';
     !ok&&'Noch zu wenig Stau-Daten für diese Strecke und Zeit.','Grobe Schätzung: Autos werden in Hamburg nicht offen gemessen, die Zeit ist aus der Stau-Lage hochgerechnet.'])}
   const t=r.kind==='car'?`${fmt(r.exp)} min`:`${fmt(r.exp)} min`;
   return`<div class="card" data-i="${i}" tabindex="0" aria-current="${i===0}" style="--c:${COL[r.kind]}"><div class="top"><h3><span style="color:${COL[r.kind]}">●</span> ${r.title}</h3>${best?'<span class="best">am schnellsten</span>':''}<span class="t">${r.kind==='car'?'≈ ':''}${t}</span></div>${body}</div>`}).join('');
+ if(ptRef)$('res').insertAdjacentHTML('afterbegin',`<p class="note mute">🗓️ Für Bus und U-Bahn gibt es so weit im Voraus noch keinen Fahrplan. Gezeigt wird der Fahrplan vom selben Wochentag zur selben Uhrzeit (${ptRef.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}); er ändert sich meist nicht.</p>`);
  if(miss.length)$('res').insertAdjacentHTML('beforeend',`<p class="note mute">${miss.join(', ')}: gerade keine Antwort vom Routen-Dienst. <button type="button" class="swap" style="float:none" id="retry">Nochmal versuchen</button></p>`);
  const rt=$('retry');if(rt)rt.onclick=()=>run();
  const pick=i=>{for(const c of $('res').querySelectorAll('.card'))c.setAttribute('aria-current',String(+c.dataset.i===i));drawRoutes(i)};
