@@ -16,3 +16,23 @@ window.HHBase = function (map, o = {}) {
   }
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: dark ? 'tiles dark' : 'tiles', attribution: OSM }).addTo(map);
 };
+
+// Handy: Das Menü liegt unten über der Karte. Den Quellenhinweis der Karte darüber setzen, damit er nichts verdeckt.
+(() => {
+  const st = document.createElement('style');
+  st.textContent = '@media(max-width:600px){.leaflet-bottom{bottom:var(--panelH,0px)}.leaflet-control-attribution{font-size:10px;line-height:1.3;background:rgba(14,17,22,.75)!important;color:#98a2ae}.leaflet-control-attribution a{color:#c9d0d8}}';
+  document.head.appendChild(st);
+  const go = () => {
+    const p = document.querySelector('.panel');
+    if (!p) return;
+    const set = () => {
+      const r = p.getBoundingClientRect();
+      const unten = r.bottom >= innerHeight - 2 && r.width >= innerWidth * 0.8;
+      document.documentElement.style.setProperty('--panelH', unten ? Math.round(innerHeight - r.top) + 'px' : '0px');
+    };
+    new ResizeObserver(set).observe(p);
+    addEventListener('resize', set);
+    set();
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go();
+})();
