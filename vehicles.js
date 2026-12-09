@@ -74,7 +74,7 @@ window.HHVehicles = function (map, o = {}) {
   }
 
   function draw() {
-    const size = map.getSize(), dpr = devicePixelRatio || 1, z = map.getZoom(), og = map.getPixelOrigin(), tl = map.containerPointToLayerPoint([0, 0]);
+    const size = map.getSize(), dpr = Math.min(2, devicePixelRatio || 1), z = map.getZoom(), og = map.getPixelOrigin(), tl = map.containerPointToLayerPoint([0, 0]);
     if (cv.width !== size.x * dpr || cv.height !== size.y * dpr) { cv.width = size.x * dpr; cv.height = size.y * dpr; cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px' }
     L.DomUtil.setPosition(cv, tl); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.x, size.y);
     const cnt = {}; for (const c of CATS) cnt[c[0]] = 0; hits = [];
@@ -159,17 +159,22 @@ window.HHVehicles = function (map, o = {}) {
       (v.rt ? (v.delay > 0 ? `<span style="color:#e4002b;font-weight:600">+${v.delay} min verspätet</span>` : 'pünktlich') : 'nur Fahrplan, keine Echtzeit')).openOn(map)
   });
   map.on('mousemove', e => { map.getContainer().style.cursor = pick(e.containerPoint) ? 'pointer' : '' });
-  map.on('move zoomend resize', draw);
+  // Beim Verschieben sofort mitzeichnen (sonst hinken die Fahrzeuge der Karte hinterher); die Uhr unten pausiert solange
+  let moving = false;
+  map.on('movestart', () => moving = true); map.on('moveend', () => moving = false);
+  map.on('move zoomend resize', () => timed());
   map.on('zoomstart', () => cv.style.visibility = 'hidden'); map.on('zoomend', () => cv.style.visibility = '');
   let mt; map.on('moveend', () => { clearTimeout(mt); mt = setTimeout(load, 400) });
   setInterval(load, 45e3);
   // Fahrzeuge flüssig bewegen: nah dran oft neu zeichnen (sichtbare Bewegung), weit weg selten (dort bewegt sich kaum ein Pixel).
   // Im Hintergrund-Tab gar nicht. Bei "Bewegung reduzieren" nur alle 5 s.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let lastDraw = 0;
+  // Passt sich dem Gerät an: dauert ein Bild lange, wird seltener gezeichnet (höchstens etwa 8 % der Rechenzeit).
+  let lastDraw = 0, cost = 4;
+  function timed() { const t0 = performance.now(); draw(); cost = cost * .8 + (performance.now() - t0) * .2 }
   (function tick(t) {
-    const z = map.getZoom(), every = calm ? 5000 : z >= 15 ? 80 : z >= 14 ? 150 : z >= 13 ? 400 : 1000;
-    if (!document.hidden && on && t - lastDraw >= every) { lastDraw = t; draw() }
+    const z = map.getZoom(), base = calm ? 5000 : z >= 15 ? 100 : z >= 14 ? 200 : z >= 13 ? 500 : 1000, every = Math.max(base, cost * 12);
+    if (!document.hidden && on && !moving && t - lastDraw >= every) { lastDraw = t; timed() }
     requestAnimationFrame(tick);
   })(0);
   load();
