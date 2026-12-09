@@ -85,7 +85,10 @@ ol.top li.sep{cursor:default;color:var(--mute);font-size:12px;border-top:none;pa
 .facts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font:500 12px/1.25 Archivo,system-ui}
 .facts button:hover{border-color:var(--mute)}
 .facts button[aria-pressed=true]{border:1.5px solid var(--accent);background:light-dark(#fbf1f2,#241418)}
-.facts .f-k{font-weight:700;font-size:11px;color:var(--mute);letter-spacing:.03em;text-transform:uppercase}
+.facts .f-k{font-weight:700;font-size:11px;color:var(--mute);letter-spacing:.03em;text-transform:uppercase;display:flex;align-items:center;gap:5px}
+.facts .f-i{font-size:15px;letter-spacing:0}
+.facts .amp{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:4px}
+.amp.g{background:#2ea836}.amp.y{background:#f39200}.amp.r{background:#e4002b}
 .facts b{font:800 24px/1.1 Archivo,system-ui;font-stretch:112%;white-space:nowrap}
 .facts .f-s{color:var(--mute)}
 .q-now{font:700 16px/1.3 Archivo,system-ui;margin:12px 0 0}
@@ -114,7 +117,7 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
  <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html" aria-current="page">Heatmap</a></nav>
   <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Wo Hamburg Zeit verliert</h1>
  <p class="sub" id="meta">Lade Auswertung …</p>
- <p class="lab" style="margin-top:4px">Das Wichtigste · antippen für die Karte</p>
+ <p class="lab" style="margin-top:4px">Antippen für die Karte</p>
  <div class="facts" id="facts" role="group" aria-label="Das Wichtigste"></div>
  <details class="opt" id="moreQ"><summary>Weitere Fragen <span class="cur" id="moreCur"></span></summary><div class="q-list" id="qList" style="border:0;margin:0;padding:0"></div></details>
  <p class="q-now" id="qNow"></p>
@@ -471,6 +474,7 @@ for(const g of document.querySelectorAll('.seg'))g.addEventListener('click',e=>{
  st[g.dataset.f]=bt.dataset.v;syncSeg();if(D)draw()});
 
 // ---- Fragen: jede Frage wählt eine Ansicht und stellt die Filter passend ein
+const ICON={bus:'🚌',stau:'🚗','rad-regen':'🌧️',unfaelle:'🚲'};
 const CARDS=[
  ['bus','Bus und Bahn','Wo verlieren Busse am meisten Zeit?',{view:'bus'}],
  ['stau','Straße','Wo staut es sich am häufigsten?',{view:'stau'}],
@@ -495,11 +499,11 @@ function renderFacts(){
  const v={};
  if(D){const all=D.cells.map((_,i)=>i);
   let n=0,x=0;for(const l of D.lines||[]){n+=sum(l.n,all);x+=sum(l.x,all)}
-  v.bus=n?[fmt(100-x/n*100)+' %','der Abfahrten pünktlich']:null;
-  const ns=sum(D.netsize,all);v.stau=ns?[fmt(sum(D.jamsum,all)/ns*100)+' %','der Straßen dicht oder gestaut']:null;
-  const b=D.bike;if(b){const H=[...Array(12)].map((_,i)=>i+7),avg=k=>H.reduce((s,h)=>s+(b[k][h]||0),0)/H.length;v['rad-regen']=['−'+fmt((1-avg('werktag_nass')/avg('werktag_trocken'))*100)+' %','Radfahrer bei Regen']}}
- if(U){const last=Math.max(...U.map(r=>r[2]));v.unfaelle=[fmt(U.filter(r=>r[2]===last).length),'mit Verletzten '+last]}
- $('facts').innerHTML=CARDS.map(([id,k])=>{const f=v[id]||['…',''];return`<button data-q="${id}" aria-pressed="${curQ===id}"><span class="f-k">${k}</span><b>${f[0]}</b><span class="f-s">${f[1]}</span></button>`}).join('');
+  const p=100-x/n*100;v.bus=n?[fmt(p)+' %','pünktlich',p>=85?'g':p>=70?'y':'r','Anteil der Abfahrten, die pünktlich waren (unter 3 min zu spät)']:null;
+  const ns=sum(D.netsize,all),j=ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','im Stau',j<=15?'g':j<=30?'y':'r','Anteil der Straßen mit dichtem oder gestautem Verkehr']:null;
+  const b=D.bike;if(b){const H=[...Array(12)].map((_,i)=>i+7),avg=k=>H.reduce((s,h)=>s+(b[k][h]||0),0)/H.length;const w=(1-avg('werktag_nass')/avg('werktag_trocken'))*100;v['rad-regen']=[fmt(w)+' %','weniger Radler',w<=15?'g':w<=40?'y':'r','So viel weniger Radfahrer sind bei Regen unterwegs (werktags 7–19 Uhr)']}}
+ if(U){const last=Math.max(...U.map(r=>r[2])),a=U.filter(r=>r[2]===last).length,b=U.filter(r=>r[2]===last-1).length;v.unfaelle=[fmt(a),'in '+last,!b?'r':a<b?'g':a<=b*1.05?'y':'r',`Rad-Unfälle mit Verletzten ${last}`+(b?`, Vorjahr ${fmt(b)}`:'')]}
+ $('facts').innerHTML=CARDS.map(([id,k])=>{const f=v[id]||['…',''];return`<button data-q="${id}" aria-pressed="${curQ===id}"${f[3]?` title="${f[3]}"`:''}><span class="f-k"><span class="f-i" aria-hidden="true">${ICON[id]}</span>${k}</span><b>${f[2]?`<i class="amp ${f[2]}" aria-hidden="true"></i>`:''}${f[0]}</b><span class="f-s">${f[1]}</span></button>`}).join('');
 }
 function ask(id){
  const q=QM.get(id)||QM.get('bus');curQ=q[0];
