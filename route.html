@@ -3,8 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Staucast – Route bei jedem Wetter</title>
-<meta name="description" content="Staucast: Bahn, Bus, Rad oder Auto in Hamburg – welche Route ist bei Regen schneller? Mit Wettervorhersage und gemessenen Verspätungen.">
+<title>Route in Hamburg bei Regen: Bahn, Rad oder Auto? | Staucast</title>
+<meta name="description" content="Welcher Weg ist in Hamburg bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
+<link rel="canonical" href="https://staucast.de/route.html">
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Staucast">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Route in Hamburg bei Regen: Bahn, Rad oder Auto?">
+<meta property="og:description" content="Welcher Weg ist in Hamburg bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
+<meta property="og:url" content="https://staucast.de/route.html">
+<meta property="og:image" content="https://staucast.de/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="vendor/fonts/archivo.css">
@@ -82,6 +97,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <div id="wxBox"></div>
  <div id="res"></div>
  <p class="warn" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
+ <details class="src"><summary>Was ist Staucast?</summary><p>Gib Start und Ziel in Hamburg ein und vergleiche Bahn und Bus, Fahrrad und Auto. Staucast rechnet mit der Wettervorhersage und mit Verspätungen und Staus, die wir selbst in Hamburg gemessen haben – so siehst du, ob sich bei Regen oder Schnee ein anderes Verkehrsmittel lohnt.</p><p>Mehr: <a href="index.html">Live-Karte mit allen Bussen und Bahnen</a> und <a href="heatmap.html">Heatmap der Verspätungen und Staus</a>.</p></details>
  <details class="src"><summary>Quellen und Lizenzen</summary><ul>
   <li>Bus, Bahn, Rad-Route, Ortssuche: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>); <a href="https://transitous.org/sources/" target="_blank" rel="noopener">alle Quellen</a></li>
   <li>Auto-Route: ebenfalls <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (MOTIS) auf Daten von OpenStreetMap</li>

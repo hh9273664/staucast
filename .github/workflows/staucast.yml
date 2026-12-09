@@ -115,7 +115,7 @@ jobs:
         if: steps.auswerten.outputs.neu == 'true'
         run: |
           mkdir -p _site/data
-          cp *.html *.js *.css _site/
+          cp *.html *.js *.css *.png *.svg robots.txt sitemap.xml _site/
           cp -r vendor _site/
           [ -f CNAME ] && cp CNAME _site/ || true
           cp data/heatmap.json _site/data/
