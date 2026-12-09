@@ -92,8 +92,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <p class="hint nur-experte">Oder auf die Karte klicken: erster Klick Start, zweiter Ziel. Mit ☆ merkst du dir einen Ort; er bleibt nur in diesem Browser gespeichert.</p>
  <label class="f" for="when">Abfahrt</label>
  <input type="datetime-local" id="when">
- <label class="f nur-experte">Wetter</label>
- <div class="seg nur-experte" id="wxSel" role="group" aria-label="Wetter"><button data-v="auto" aria-pressed="true">Vorhersage</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee</button><button data-v="hitze" aria-pressed="false">Hitze</button></div>
+ <label class="f">Wetter</label>
+ <div class="seg" id="wxSel" role="group" aria-label="Wetter"><button data-v="auto" aria-pressed="true">Vorhersage</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee</button><button data-v="hitze" aria-pressed="false">Hitze</button></div>
  <button class="go" id="go" disabled>Routen vergleichen</button>
  <div id="wxBox"></div>
  <div id="res"></div>
@@ -360,8 +360,6 @@ function drawRoutes(sel){
  if(all.length)map.fitBounds(L.latLngBounds(r.pts.length?r.pts:all),innerWidth>600?{paddingTopLeft:[440,40],paddingBottomRight:[60,40],maxZoom:15}:{paddingTopLeft:[30,30],paddingBottomRight:[30,innerHeight*.6],maxZoom:15});
 }
 }
-// Einfacher Modus: Wetterwahl ist ausgeblendet, also zurück auf die Vorhersage.
-addEventListener('modus',e=>{if(e.detail.experte)return;const b=document.querySelector('#wxSel [data-v="auto"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click()});
 </script>
 <script src="zaehler.js" defer></script>
 </body>
