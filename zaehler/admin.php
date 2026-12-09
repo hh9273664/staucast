@@ -92,6 +92,8 @@ details{margin-top:28px}
     $s = $db->prepare('SELECT host, SUM(n) n FROM refs WHERE day >= ? GROUP BY host ORDER BY n DESC LIMIT 15'); $s->execute([$tage(29)]);
     $refs = $s->fetchAll(PDO::FETCH_ASSOC);
     $zeigen = cfg($db, 'zeigen', '1') === '1';
+    $gesamt = (int)$db->query('SELECT COALESCE(SUM(visits), 0) FROM hits')->fetchColumn();
+    $wartet = $zeigen && $gesamt < SCHWELLE;
     $NAMEN = ['live' => 'Live-Karte', 'route' => 'Route', 'heatmap' => 'Heatmap', 'impressum' => 'Impressum', 'datenschutz' => 'Datenschutz'];
 ?>
  <p class="mute">Ein Besuch = ein Besucher pro Tag, egal wie viele Seiten. Seitenaufrufe zählen jedes Öffnen. <?= $seit ? 'Gezählt seit ' . h(date('d.m.Y', strtotime($seit))) . '.' : 'Noch keine Besuche.' ?></p>
@@ -125,7 +127,7 @@ details{margin-top:28px}
  </table>
  <h2>Anzeige auf staucast.de</h2>
  <form method="post" class="row"><input type="hidden" name="csrf" value="<?= h($t) ?>"><input type="hidden" name="a" value="zeigen"><input type="hidden" name="v" value="<?= $zeigen ? '0' : '1' ?>">
-  <span>Die Besuchszahl wird unten auf den Seiten <b><?= $zeigen ? 'angezeigt' : 'nicht angezeigt' ?></b>.</span>
+  <span>Die Besuchszahl wird unten auf den Seiten <b><?= $wartet ? 'ab ' . number_format(SCHWELLE, 0, ',', '.') . ' Besuchen angezeigt' : ($zeigen ? 'angezeigt' : 'nicht angezeigt') ?></b>.<?= $wartet ? ' Bisher ' . number_format($gesamt, 0, ',', '.') . ', es fehlen noch ' . number_format(SCHWELLE - $gesamt, 0, ',', '.') . '.' : '' ?></span>
   <button class="ghost"><?= $zeigen ? 'Ausblenden' : 'Anzeigen' ?></button></form>
  <details><summary>Passwort ändern</summary>
   <form class="box" method="post"><input type="hidden" name="csrf" value="<?= h($t) ?>"><input type="hidden" name="a" value="pwneu">

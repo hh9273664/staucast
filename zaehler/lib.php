@@ -5,6 +5,7 @@ declare(strict_types=1);
 date_default_timezone_set('Europe/Berlin');
 
 const SEITEN = ['live', 'route', 'heatmap', 'impressum', 'datenschutz'];
+const SCHWELLE = 500; // Erst ab so vielen Besuchen wird die Zahl öffentlich angezeigt.
 const HERKUNFT_ERLAUBT = ['https://staucast.de', 'https://www.staucast.de', 'http://localhost:8765'];
 
 function db(): PDO {

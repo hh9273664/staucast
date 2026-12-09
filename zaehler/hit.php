@@ -32,8 +32,8 @@ try {
             }
         }
     }
-    $zeigen = cfg($db, 'zeigen', '1') === '1';
     $gesamt = (int)$db->query('SELECT COALESCE(SUM(visits), 0) FROM hits')->fetchColumn();
+    $zeigen = cfg($db, 'zeigen', '1') === '1' && $gesamt >= SCHWELLE;
     echo json_encode(['besuche' => $zeigen ? $gesamt : null, 'seit' => $zeigen ? $db->query('SELECT MIN(day) FROM hits')->fetchColumn() : null]);
 } catch (Throwable $e) {
     http_response_code(500);
