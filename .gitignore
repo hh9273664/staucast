@@ -3,3 +3,7 @@ data/
 __pycache__/
 *.tmp
 _site/
+
+# Zähler: Einrichtungscode bleibt lokal
+zaehler/geheim.php
+zaehler/daten/

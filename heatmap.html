@@ -531,5 +531,6 @@ fetch('data/heatmap.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(
  renderFacts();draw();loadUnf()}).catch(e=>{$('meta').textContent='Keine Auswertung gefunden. Erst "python aggregate.py" ausführen. ('+e.message+')'});
 }
 </script>
+<script src="zaehler.js" defer></script>
 </body>
 </html>
