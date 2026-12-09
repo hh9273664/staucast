@@ -31,7 +31,7 @@ label.f{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
 .sugg li{padding:7px 10px;cursor:pointer;font-size:14px}.sugg li:hover,.sugg li[aria-selected=true]{background:light-dark(#f1f3f6,#1b2330)}
 .sugg li small{color:var(--mute);margin-left:6px}
 .hint{font-size:12px;color:var(--mute);margin:6px 0 0}
-.seg{display:flex;gap:4px;margin:4px 0}.seg button{flex:1;min-height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.seg button{flex:1 1 auto;padding:0 8px;white-space:nowrap;min-height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .go{width:100%;min-height:44px;margin:12px 0 4px;border:none;border-radius:8px;background:var(--accent);color:#fff;font:700 15px Archivo,system-ui;cursor:pointer}
 .go:disabled{opacity:.5;cursor:default}
@@ -81,7 +81,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <button class="go" id="go" disabled>Routen vergleichen</button>
  <div id="wxBox"></div>
  <div id="res"></div>
- <p class="warn" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Je länger die Aufzeichnung läuft, desto genauer werden die Regen-Angaben.</p>
+ <p class="warn" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
  <details class="src"><summary>Quellen und Lizenzen</summary><ul>
   <li>Bus, Bahn, Rad-Route, Ortssuche: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>); <a href="https://transitous.org/sources/" target="_blank" rel="noopener">alle Quellen</a></li>
   <li>Auto-Route: ebenfalls <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (MOTIS) auf Daten von OpenStreetMap</li>
@@ -255,7 +255,7 @@ async function run(){
  const wxN=D&&!dryWx?sumI(D.bus.map(b=>b[1]),cellsFor(wx)):0,noWx=!dryWx&&wxN<200;
  const tb=TB(t.getHours()),dt=dayType(t);
  $('wxBox').innerHTML=`<div class="wx${W.cls}"><b>${W.ic} ${W.name}${wxMode!=='auto'?' <span style="font:500 12px Archivo;color:var(--mute)">angenommen</span>':''}</b><span>${F?`Vorhersage: ${esc(COND[F.cond]||F.cond||'–')}, ${fmt(F.temp)} °C${F.p?`, ${fmt(F.p,1)} mm`:''}`:'keine Vorhersage'} · ${TBNAME[tb]}, ${dt==='werktag'?'Werktag':dt==='ferien'?'Ferien':'Wochenende'}`+
-  (noWx?`<br>${wx==='schnee'?'Noch kaum Schnee-Messungen: Bus-Zeiten wie bei Regen geschätzt, eher länger.':'Noch kaum Hitze-Messungen: Bus-Zeiten wie bei Trockenheit geschätzt.'}`:'')+`</span></div>`;
+  (noWx?`<br>${wx==='schnee'?'Noch kaum Schnee-Messungen: Bus-Zeiten wie bei Regen geschätzt, eher länger.':'Noch kaum Hitze-Messungen: Bus-Zeiten wie bei Trockenheit geschätzt.'}`:'')+(D?.range?.[0]&&(Date.now()-Date.parse(D.range[0]))<60*864e5?`<br>📊 Wir sammeln die Daten erst seit dem ${new Date(D.range[0]).toLocaleDateString('de-DE',{day:'numeric',month:'numeric',year:'numeric'})}${D.wxcount?.nass?`, bisher ${(h=>h<1.5?'erst etwa eine Stunde':'etwa '+fmt(h)+' Stunden')(D.wxcount.nass*5/60)} mit Regen`:', bisher ohne Regen'}. Die Unterschiede je Wetter werden mit jeder Woche genauer.`:'')+`</span></div>`;
  results=[];
  // Bus und Bahn
  if(pt.status==='fulfilled'){const seen=new Set();
