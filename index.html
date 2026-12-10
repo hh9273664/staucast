@@ -163,7 +163,11 @@ const rend=L.canvas({padding:.3}),trend=L.canvas({padding:.3,pane:'traffic'});
 const trafficLayer=L.layerGroup().addTo(map), rentLayer=L.layerGroup(), parkLayer=L.layerGroup();
 
 let lineSet=null,lineT=null;
-const V=HHVehicles(map,{dark,wide:()=>!!lineSet,filter:s=>shown.has(s.cat)&&(!lineSet||lineSet.has(String(s.line).toUpperCase())),markLate:()=>$('markLate').checked,
+// Fernbus-Linien heißen "FlixBus 172": "Flix 172" oder "FlixBus 172" ist eine Linie (nicht Stadtbus 172), "N380" findet "FlixBus N380", "Flix" alle Flixbusse
+const flixNorm=l=>l.replace(/^FLIX\s*BUS\b|^FLIX\b/,'FLIXBUS');
+const lineTokens=q=>{const w=q.toUpperCase().split(/[,\s]+/).filter(Boolean),out=[];for(let i=0;i<w.length;i++){if(/^FLIX(BUS)?$/.test(w[i])&&w[i+1]&&/\d/.test(w[i+1]))out.push('FLIXBUS '+w[++i]);else out.push(/^FLIX(BUS)?$/.test(w[i])?'FLIXBUS':w[i])}return out};
+const lineHit=s=>{const l=flixNorm(String(s.line).toUpperCase().trim());if(lineSet.has(l))return true;const m=/^FLIXBUS\s+(.+)$/.exec(l);return !!m&&(lineSet.has('FLIXBUS')||(/^[A-Z]\d/.test(m[1])&&lineSet.has(m[1])))};
+const V=HHVehicles(map,{dark,wide:()=>!!lineSet,filter:s=>shown.has(s.cat)&&(!lineSet||lineHit(s)),markLate:()=>$('markLate').checked,
  onStatus:(t,e)=>status(t,e),onCounts:(cnt,lateN)=>{$('lateN').textContent=lateN||'';
   for(const[kk]of CATS){$('n-'+kk).textContent=cnt[kk];const el=document.querySelector(`#modes [data-m="${kk}"]`);el.style.display=cnt[kk]||['U','S','M','X','B','F'].includes(kk)?'':'none'}}});
 const{CATS,CAT,icon}=V,drawVehicles=V.draw;
@@ -173,11 +177,11 @@ $('modes').addEventListener('change',e=>{e.target.checked?shown.add(e.target.val
 $('tlegend').innerHTML=Object.values(JAM).map(([n,c])=>`<div class="row" style="min-height:24px;display:flex;gap:10px;align-items:center;font-size:14px"><span class="bar" style="background:${c}"></span>${n}<span class="n" data-j="${n}"></span></div>`).join('');
 $('tog').onclick=()=>{const m=$('panel').classList.toggle('min');$('tog').textContent=m?'Filter':'Einklappen';$('tog').setAttribute('aria-expanded',String(!m))};
 if(innerWidth<=600)$('tog').click();
-$('lineQ').addEventListener('input',e=>{const v=e.target.value.split(/[,\s]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);lineSet=v.length?new Set(v):null;drawVehicles();
+$('lineQ').addEventListener('input',e=>{const v=lineTokens(e.target.value);lineSet=v.length?new Set(v):null;drawVehicles();
  clearTimeout(lineT);if(!lineSet){V.load();return}
  // in ganz Hamburg suchen und auf die gefundenen Fahrzeuge zoomen
  lineT=setTimeout(async()=>{status('Suche '+[...lineSet].join(', ')+' in ganz Hamburg …');await V.load();if(!lineSet)return;
-  const ps=V.positions(s=>shown.has(s.cat)&&lineSet.has(String(s.line).toUpperCase())),names=[...lineSet].join(', ');
+  const ps=V.positions(s=>shown.has(s.cat)&&lineHit(s)),names=[...lineSet].join(', ');
   if(!ps.length){status(`${names}: gerade keine Fahrt unterwegs`);return}
   status(`${names}: ${ps.length} ${ps.length===1?'Fahrzeug':'Fahrzeuge'} unterwegs`);
   map.fitBounds(L.latLngBounds(ps.map(p=>p.ll)),{paddingTopLeft:[innerWidth>700?440:30,40],paddingBottomRight:[40,40],maxZoom:15})},350)});

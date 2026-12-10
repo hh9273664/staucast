@@ -49,7 +49,7 @@ window.HHVehicles = function (map, o = {}) {
   if (!map.getPane('veh')) map.createPane('veh').style.zIndex = 450;
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d'); map.getPane('veh').appendChild(cv); cv.style.pointerEvents = 'none';
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r) };
-  let segs = [], hits = [], on = true;
+  let segs = [], hits = [], boxes = [], on = true;
 
   async function load() {
     if (!on) return;
@@ -77,7 +77,7 @@ window.HHVehicles = function (map, o = {}) {
     const size = map.getSize(), dpr = Math.min(2, devicePixelRatio || 1), z = map.getZoom(), og = map.getPixelOrigin(), tl = map.containerPointToLayerPoint([0, 0]);
     if (cv.width !== size.x * dpr || cv.height !== size.y * dpr) { cv.width = size.x * dpr; cv.height = size.y * dpr; cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px' }
     L.DomUtil.setPosition(cv, tl); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.x, size.y);
-    const cnt = {}; for (const c of CATS) cnt[c[0]] = 0; hits = [];
+    const cnt = {}; for (const c of CATS) cnt[c[0]] = 0; hits = []; boxes = [];
     if (!on) { o.onCounts && o.onCounts(cnt, 0); return }
     const focus = !!(o.wide && o.wide()), far = z < 13 && !focus, mpp = 156543.03 * Math.cos(map.getCenter().lat * Math.PI / 180) / 2 ** z; /* Meter pro Pixel */ let lateN = 0; const badges = [], k = Math.max(.55, Math.min(1.7, .55 + (z - 11) * .25)), off = { x: og.x + tl.x, y: og.y + tl.y }, now = Date.now(), seen = new Set(), ml = markLate();
     const stroke = dark ? 'rgba(10,12,16,.9)' : 'rgba(255,255,255,.95)';
@@ -90,7 +90,7 @@ window.HHVehicles = function (map, o = {}) {
       const h = along(s, head), hx = h.x - off.x, hy = h.y - off.y;
       if (hx < -60 || hy < -60 || hx > size.x + 60 || hy > size.y + 60) continue;
       ctx.lineWidth = late ? 2.4 : 1.2; ctx.strokeStyle = late ? LATE : stroke; ctx.fillStyle = s.col; ctx.globalAlpha = ml && !late ? DIM : 1;
-      if (far && (c.shape === 'train' || c.k === 'F')) badges.push({ x: hx, y: hy, tile: TILE[c.k] || c.k, k: c.k, col: s.col, late, d: s.delay });  // weit raus: klares Symbol statt Wagen
+      if (far && (c.shape === 'train' || c.k === 'F')) badges.push({ s, x: hx, y: hy, tile: TILE[c.k] || c.k, k: c.k, col: s.col, late, d: s.delay });  // weit raus: klares Symbol statt Wagen
       else if (c.shape === 'train') {
         // ab Zoom 16 maßstabsgetreu (typische Zuglänge, die echte steht nicht im Feed), darunter schematisch
         const gap = 1.4 * k, real = z >= 16 && REAL[c.k], ww = real ? 8 : 6.4 * k, wl = real ? Math.max(4, real / c.wag / mpp - gap) : (c.k === 'D' || c.k === 'R' ? 15 : 13) * k;
@@ -105,8 +105,8 @@ window.HHVehicles = function (map, o = {}) {
           if (last && c.wag > 1) ctx.fillRect(-wl / 2 + 1.5 * k, -ww / 2 + 1.1 * k, 1.1 * k, ww - 2.2 * k);
           ctx.restore(); ctx.fillStyle = s.col
         }
-        if (z >= 13 && s.line) badges.push({ x: hx, y: hy, a: h.a, t: s.line, col: s.col, late, d: s.delay, train: true, u: c.k === 'U' });
-      } else badges.push({ x: hx, y: hy, a: h.a, t: s.lab, col: s.col, late, d: s.delay, dot: z < 14 && !focus, small: far });
+        if (z >= 13 && s.line) badges.push({ s, x: hx, y: hy, a: h.a, t: s.line, col: s.col, late, d: s.delay, train: true, u: c.k === 'U' });
+      } else badges.push({ s, x: hx, y: hy, a: h.a, t: s.lab, col: s.col, late, d: s.delay, dot: z < 14 && !focus, small: far });
       hits.push({ x: hx, y: hy, s });
     }
     const rank = g => g.tile ? 2 : g.train ? 1 : 0; badges.sort((p, q) => rank(p) - rank(q));  // Busse unten, Bahnen oben
@@ -128,7 +128,7 @@ window.HHVehicles = function (map, o = {}) {
       }
       const t = g.t || '?', w = Math.max(18, ctx.measureText(t).width + (g.u ? 12 : 10)), hh = fs + (g.u ? 6 : 5), bx = g.x, by = g.train ? g.y - hh - 2 : g.y;
       if (!g.train) { const r = Math.hypot(w / 2, hh / 2) + 3; ctx.beginPath(); ctx.moveTo(bx + Math.cos(g.a) * r, by + Math.sin(g.a) * r); ctx.lineTo(bx + Math.cos(g.a + .5) * (r - 6), by + Math.sin(g.a + .5) * (r - 6)); ctx.lineTo(bx + Math.cos(g.a - .5) * (r - 6), by + Math.sin(g.a - .5) * (r - 6)); ctx.closePath(); ctx.fill() }
-      g.rx = w / 2; g.ty = by - hh / 2; g.x0 = bx;
+      g.rx = w / 2; g.ty = by - hh / 2; g.x0 = bx; boxes.push({ x: g.x, y: g.y, s: g.s, x0: bx - w / 2 - 2, x1: bx + w / 2 + 2, y0: by - hh / 2 - 2, y1: by + hh / 2 + 2 });
       rr(bx - w / 2, by - hh / 2, w, hh, g.u ? 2 : hh / 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = lum(g.col) > .6 ? '#111' : '#fff'; ctx.fillText(t, bx, by + .5);
     }
@@ -151,11 +151,15 @@ window.HHVehicles = function (map, o = {}) {
     }
     return out;
   }
-  function pick(cp) { let best = null, bd = 16 * 16; for (const h of hits) { const d = (h.x - cp.x) ** 2 + (h.y - cp.y) ** 2; if (d < bd) { bd = d; best = h } } return best }
+  // Zuerst das Schild, das oben liegt und unter dem Finger ist (breite Schilder wie "Flix N380" ganz), sonst das nächste Fahrzeug
+  function pick(cp) { for (let i = boxes.length - 1; i >= 0; i--) { const b = boxes[i]; if (cp.x >= b.x0 && cp.x <= b.x1 && cp.y >= b.y0 && cp.y <= b.y1) return b }
+    let best = null, bd = 16 * 16; for (const h of hits) { const d = (h.x - cp.x) ** 2 + (h.y - cp.y) ** 2; if (d < bd) { bd = d; best = h } } return best }
+  // Fernbus-Halte kommen englisch ("Hamburg central bus station"): auf Deutsch kürzen
+  const de = n => String(n || '').replace(/central bus station|Central Bus Station \(ZOB\)/i, 'ZOB').replace(/central train station/i, 'Hbf').replace(/\s*\((metro|train) station\)/i, '').replace(/^Hanover\b/, 'Hannover').replace(/^ZOB Hamburg$/, 'Hamburg ZOB');
   map.on('click', e => {
     const h = pick(e.containerPoint); if (!h) return; const v = h.s, c = CAT[v.cat];
     L.DomEvent.stop(e.originalEvent);
-    L.popup({ offset: [0, -6] }).setLatLng(map.containerPointToLatLng([h.x, h.y])).setContent(`${badge(v.line, v.cat, v.col)} <b>${esc(c.name)}</b><br>${esc(v.from)} → ${esc(v.to)}<br>` +
+    L.popup({ offset: [0, -6] }).setLatLng(map.containerPointToLatLng([h.x, h.y])).setContent(`${badge(v.cat === 'C' ? v.lab : v.line, v.cat, v.col)} <b>${esc(c.name)}</b><br>${esc(de(v.from))} → ${esc(de(v.to))}<br>` +
       (v.rt ? (v.delay > 0 ? `<span style="color:#e4002b;font-weight:600">+${v.delay} min verspätet</span>` : 'pünktlich') : 'nur Fahrplan, keine Echtzeit')).openOn(map)
   });
   map.on('mousemove', e => { map.getContainer().style.cursor = pick(e.containerPoint) ? 'pointer' : '' });
