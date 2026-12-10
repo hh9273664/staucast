@@ -39,9 +39,10 @@ jobs:
         working-directory: /mnt
         run: |
           sudo chown $USER /mnt
-          curl -sSL "$MOTIS" | tar xj
+          mkdir -p mb && curl -sSL "$MOTIS" | tar xj -C mb
           # Programm liegt je nach Version direkt oder in einem Unterordner
-          MB=$(find . -maxdepth 2 -name motis -type f | head -1); [ "$MB" = ./motis ] || cp -r "$(dirname "$MB")"/. .
+          MB=$(realpath "$(find mb -name motis -type f | head -1)"); echo "MOTIS=$MB" >> "$GITHUB_ENV"; echo "MOTIS_UI=$(dirname "$MB")/ui" >> "$GITHUB_ENV"
+          "$MB" --help | head -5 || true
           ls
           curl -sSL -A "$UA" -o delfi.zip "$DELFI"
           if [ "${{ matrix.gebiet }}" = hamburg ]; then
@@ -54,7 +55,7 @@ jobs:
       - name: Einstellungen
         working-directory: /mnt
         run: |
-          ./motis config osm.pbf delfi.zip
+          "$MOTIS" config osm.pbf delfi.zip
           pip install --quiet pyyaml
           python3 - <<'PY'
           import yaml, os
@@ -65,7 +66,7 @@ jobs:
           c["timetable"].update({"railviz": True, "first_day": -1, "num_days": 365, "update_interval": 60})
           c.update({"geocoding": True, "reverse_geocoding": True, "street_routing": True})
           c.pop("tiles", None)
-          c["server"] = {"host": "127.0.0.1", "port": 8080, "web_folder": "ui"}
+          c["server"] = {"host": "127.0.0.1", "port": 8080, "web_folder": os.environ.get("MOTIS_UI", "ui")}
           yaml.safe_dump(c, open("config.yml", "w"), allow_unicode=True, sort_keys=False)
           PY
           cat config.yml | tee ~/m/config.yml
@@ -77,7 +78,7 @@ jobs:
           ( while true; do echo "$(date +%T) $(free -m | awk '/Mem:/{m=$3} /Swap:/{s=$3} END{print m, s, m+s}')"; sleep 5; done ) > ~/m/speicher-import.txt &
           SAMPLER=$!
           start=$(date +%s)
-          /usr/bin/time -v ./motis import > ~/m/import.log 2> ~/m/import-time.txt || echo "IMPORT FEHLGESCHLAGEN" | tee -a ~/m/import.log
+          /usr/bin/time -v "$MOTIS" import > ~/m/import.log 2> ~/m/import-time.txt || echo "IMPORT FEHLGESCHLAGEN" | tee -a ~/m/import.log
           echo "Dauer: $(( ($(date +%s) - start) / 60 )) min" | tee ~/m/import-dauer.txt
           kill $SAMPLER || true
           du -sh data | tee ~/m/datengroesse.txt
@@ -85,10 +86,10 @@ jobs:
       - name: Server und Abfragen
         working-directory: /mnt
         run: |
-          ./motis server > ~/m/server.log 2>&1 &
+          "$MOTIS" server > ~/m/server.log 2>&1 &
           for i in $(seq 1 120); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 5; done
           sleep 90  # einmal Echtzeit holen lassen
-          PID=$(pgrep -f "motis server" | head -1)
+          PID=$(pgrep -f "motis server" | head -1); echo "PID $PID"
           grep -E "VmRSS|VmHWM|VmSwap" /proc/$PID/status | tee ~/m/server-speicher.txt
           T=$(date -u -d "+1 hour" +%Y-%m-%dT%H:%M:00Z)
           q() { name=$1; url=$2
@@ -124,7 +125,8 @@ jobs:
       - name: Ergebnis speichern
         if: always()
         run: |
-          cd ~/m
+          set +e  # fehlende Dateien sollen das Speichern nicht verhindern
+          mkdir -p ~/m && cd ~/m
           rm -f antwort-*.json
           {
             echo "# MOTIS-Test ${{ matrix.gebiet }} ($(date -u +%Y-%m-%dT%H:%MZ))"
