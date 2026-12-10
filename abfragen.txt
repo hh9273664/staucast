@@ -1,0 +1,16 @@
+plan-hh: HTTP 200, 158 ms, 123098 Bytes
+plan-hh-muc: HTTP 200, 282 ms, 50935 Bytes
+plan-rad: HTTP 200, 63 ms, 121836 Bytes
+plan-auto: HTTP 200, 73 ms, 101743 Bytes
+geocode: HTTP 200, 22 ms, 6783 Bytes
+trips-hh: HTTP 200, 60 ms, 3538114 Bytes
+trips-de: HTTP 200, 70 ms, 2874911 Bytes
+plan-hh: 32 min, WALK > METRO S7 > WALK > SUBWAY U3 > WALK, Echtzeit: False
+plan-hh: 32 min, WALK > METRO S1 > WALK, Echtzeit: False
+plan-hh: 32 min, WALK > METRO S1 > WALK, Echtzeit: False
+plan-hh-muc: 410 min, WALK > HIGHSPEED_RAIL 28 > WALK > HIGHSPEED_RAIL 29 > WALK, Echtzeit: False
+plan-hh-muc: 368 min, WALK > HIGHSPEED_RAIL 25 > WALK, Echtzeit: False
+plan-hh-muc: 412 min, WALK > HIGHSPEED_RAIL 28 > WALK > HIGHSPEED_RAIL 29 > WALK, Echtzeit: False
+geocode: ['Jungfernstieg', 'Berlin, Jungfernstieg', 'Jungfernstieg']
+trips-hh: 4079 Abschnitte, davon Echtzeit 0
+trips-de: 2963 Abschnitte, davon Echtzeit 0

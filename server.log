@@ -1,0 +1,14 @@
+2026-12-10T14:19:16Z [info] [server.cc:69] [motis.server] n_threads=4, listening on 127.0.0.1:8080
+local link: http://localhost:8080
+2026-12-10T14:19:16Z [info] [timer.cc:9] [scoped_timer] [rt update] starting
+2026-12-10T14:19:18Z | [debug][nigiri.gtfs.resolve.alert.route_id] tag=delfi, route_id=de:VBN-VOS:N3:_3 not found
+2026-12-10T14:19:18Z | [info][motis.rt                      ] GTFS-RT update stats for tag=delfi, url=https://stc.traines.eu/mirror/german-delfi-gtfs-rt/latest.original.gtfs-sa.pbf: total_entities=246, total_alerts=246 (100%), alert_total_informed_entities=689, alert_total_resolve_success=688 (99.8549%), alert_route_id_not_found=1 (0.145138%)
+2026-12-10T14:19:18Z [info] [timer.cc:9] [scoped_timer] [update_lbs] starting
+2026-12-10T14:19:18Z [info] [timer.cc:18] [scoped_timer] [update_lbs] finished (6.053ms)
+2026-12-10T14:19:18Z [info] [timer.cc:18] [scoped_timer] [rt update] finished (1314.433ms)
+2026-12-10T14:20:17Z [info] [timer.cc:9] [scoped_timer] [rt update] starting
+2026-12-10T14:20:19Z | [debug][nigiri.gtfs.resolve.alert.route_id] tag=delfi, route_id=de:VBN-VOS:N3:_3 not found
+2026-12-10T14:20:19Z | [info][motis.rt                      ] GTFS-RT update stats for tag=delfi, url=https://stc.traines.eu/mirror/german-delfi-gtfs-rt/latest.original.gtfs-sa.pbf: total_entities=246, total_alerts=246 (100%), alert_total_informed_entities=689, alert_total_resolve_success=688 (99.8549%), alert_route_id_not_found=1 (0.145138%)
+2026-12-10T14:20:19Z [info] [timer.cc:9] [scoped_timer] [update_lbs] starting
+2026-12-10T14:20:19Z [info] [timer.cc:18] [scoped_timer] [update_lbs] finished (5.321ms)
+2026-12-10T14:20:19Z [info] [timer.cc:18] [scoped_timer] [rt update] finished (2457.474ms)

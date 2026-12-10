@@ -1,0 +1,23 @@
+	Command being timed: "/mnt/mb/motis import"
+	User time (seconds): 1937.71
+	System time (seconds): 70.39
+	Percent of CPU this job got: 287%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 11:39.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14181848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 92717
+	Minor (reclaiming a frame) page faults: 2573211
+	Voluntary context switches: 2445138
+	Involuntary context switches: 1652673
+	Swaps: 0
+	File system inputs: 43481888
+	File system outputs: 32593640
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

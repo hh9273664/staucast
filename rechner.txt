@@ -1,0 +1,15 @@
+## Rechner
+4
+               total        used        free      shared  buff/cache   available
+Mem:              15           0          13           0           1          14
+Swap:             31           0          31
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   72G   74G  50% /
+/dev/root       145G   72G   74G  50% /
+total 38960192
+drwxr-xr-x  3 runner root          4096 Dec 10 14:06 .
+drwxr-xr-x 20 root   root          4096 Dec 10 14:04 ..
+-rw-r--r--  1 runner runner   635549820 Dec 10 14:06 delfi.zip
+drwxr-xr-x  4 runner runner        4096 Dec 10 14:06 mb
+-rw-r--r--  1 runner runner  4899921607 Dec 10 14:07 osm.pbf
+-rw-------  1 root   root   34359738368 Dec 10 14:06 swap2
