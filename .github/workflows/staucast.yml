@@ -23,7 +23,7 @@ concurrency:
 jobs:
   sammeln:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       neu: ${{ steps.auswerten.outputs.neu }}
     steps:
@@ -92,11 +92,27 @@ jobs:
           # Fehlt etwas (Download-Fehler), alten Stand behalten
           if [ "$new" -le "$old" ]; then echo "Neuer Stand unvollständig ($new <= $old), behalte alten"; cp /tmp/unfaelle.alt data/unfaelle.json 2>/dev/null || true; fi
 
+      - name: Bahn und Wetter (neue Monate aus dem DB-Archiv, stündlich nachsehen)
+        id: bahn
+        run: |
+          now=$(date +%s); last=$(cat data/.bahn 2>/dev/null || echo 0)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ $((now - last)) -ge 3300 ]; then
+            echo "$now" > data/.bahn
+            if python bahn.py --offen; then
+              pip install --quiet pandas pyarrow
+              # je Lauf höchstens 2 Monate (Erstbefüllung verteilt sich über mehrere Läufe)
+              timeout 11m python bahn.py --monate 2 || echo "Bahn-Auswertung unvollständig, der nächste Lauf macht weiter"
+              echo "neu=true" >> "$GITHUB_OUTPUT"
+            elif [ ! -f data/bahn.json ]; then
+              python bahn.py --nur-json && echo "neu=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: Auswerten (etwa stündlich und bei jeder Änderung am Code)
         id: auswerten
         run: |
           now=$(date +%s); last=$(cat data/.auswertung 2>/dev/null || echo 0)
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.unfall.outputs.neu }}" = "true" ] || [ $((now - last)) -ge 3300 ]; then
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.unfall.outputs.neu }}" = "true" ] || [ "${{ steps.bahn.outputs.neu }}" = "true" ] || [ $((now - last)) -ge 3300 ]; then
             python aggregate.py
             echo "$now" > data/.auswertung
             echo "neu=true" >> "$GITHUB_OUTPUT"
@@ -121,6 +137,7 @@ jobs:
           cp data/heatmap.json _site/data/
           [ -f data/unfaelle.json ] && cp data/unfaelle.json _site/data/ || true
           [ -f data/jetzt.json ] && cp data/jetzt.json _site/data/ || true
+          [ -f data/bahn.json ] && cp data/bahn.json _site/data/ || true
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.auswerten.outputs.neu == 'true'

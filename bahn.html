@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bahn und Wetter: Wie pünktlich sind Züge bei Regen, Sturm und Schnee? | Staucast</title>
+<meta name="description" content="Wie stark bremst das Wetter die Bahn? Verspätungen und Ausfälle aller DB-Halte in Deutschland bei trockenem Wetter, Regen, Schnee, Sturm und Hitze – für jeden Bahnhof.">
+<link rel="canonical" href="https://staucast.de/bahn.html">
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Staucast">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Bahn und Wetter: Wie pünktlich sind Züge bei Regen, Sturm und Schnee?">
+<meta property="og:description" content="Verspätungen und Ausfälle aller DB-Halte in Deutschland, getrennt nach Wetter – für jeden Bahnhof.">
+<meta property="og:url" content="https://staucast.de/bahn.html">
+<meta property="og:image" content="https://staucast.de/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Staucast – Bahn und Wetter in Deutschland">
+<meta name="twitter:card" content="summary_large_image">
+<script src="modus.js"></script>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="vendor/fonts/archivo.css">
+<style>
+/* VOICE: Auswertung, ruhig und belastbar – wo verliert Hamburg Zeit, und was macht Regen?
+   IDEA: Lagekarte einer Verkehrsleitzentrale mit Auswertungsbogen daneben.
+   PICTURE: Karte mit eingefärbten Abschnitten; Rad-Tageskurve trocken gegen nass.
+   COLOUR and TYPE: Nachtgrund, Hitze-Skala Gelb→Rot→Dunkelrot, Regen-Blau als Gegenpol; Archivo.
+   LAYOUT: Karte randlos, Bogen links schwebend (Handy: unten). */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#e9edf2);--mute:light-dark(#5b6470,#98a2ae);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(rgba(255,255,255,.96),rgba(18,22,28,.95));--red:#e4002b;--accent:#9b1520;--rain:#2f7fd8;--dry:#f39200;--snow:#7fc8e8;--hot:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#0e1116}
+.panel{position:fixed;z-index:500;top:14px;left:14px;width:380px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+h1{font:800 24px/1.05 Archivo,system-ui;font-stretch:112%;margin:0 0 4px;border-top:5px solid var(--accent);padding-top:10px}h1 .logo{width:24px;height:24px;vertical-align:-3px;margin-right:8px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.sub a{color:inherit}
+.tabs,.seg{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.tabs button,.seg button{flex:1 1 auto;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.lab{font-size:12px;color:var(--mute);margin:10px 0 0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font:800 24px/1.1 Archivo;font-stretch:112%;white-space:nowrap}
+.kpi span{font-size:12px;color:var(--mute)}
+.kpi b.pair{font-size:20px;white-space:normal}.kpi b.pair em{font-style:normal;white-space:nowrap}
+.find{font-size:15px;margin:10px 0;padding:10px 12px;border-left:4px solid var(--rain);background:light-dark(#f2f6fb,#141b25);border-radius:0 8px 8px 0}
+.warn{font-size:13px;color:var(--mute);margin:8px 0}
+.scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin:8px 0}
+.scale i{flex:1;height:8px;border-radius:4px}
+ol.top li{position:relative}
+ol.top .tb{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;background:var(--accent);opacity:.55;pointer-events:none}
+.kpi.cmp{display:flex;flex-direction:column;gap:4px}
+.kpi .kl{font-size:12px;color:var(--mute)}
+.kpi .cr{display:grid;grid-template-columns:78px 1fr auto;align-items:center;gap:6px;font-size:12px}
+.kpi .cr i{display:block;height:8px;border-radius:4px;background:var(--accent);min-width:3px}
+.kpi .cr b{font:700 13px Archivo,system-ui;white-space:nowrap}
+ol.top{margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+ol.top li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);cursor:pointer}
+ol.top li:hover{background:light-dark(#f4f5f7,#161b22)}
+ol.top .v{margin-left:auto;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol.top .ln{color:var(--mute);font-size:12px;white-space:nowrap}
+.fig{position:relative;height:200px;margin:6px 0}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tiles{filter:saturate(.3) brightness(.95)}.tiles.dark{filter:invert(1) hue-rotate(180deg) brightness(.75) saturate(.25)}
+.leaflet-popup-content{font:14px/1.4 Archivo,system-ui}
+[hidden]{display:none!important}
+.lb{display:inline-block;min-width:30px;padding:1px 6px;border-radius:9px;color:#fff;font:700 12px/1.4 Archivo,system-ui;text-align:center;margin-right:8px}
+ol.top li.sel{background:light-dark(#eef2f7,#1b2330)}
+ol.top li.sep{cursor:default;color:var(--mute);font-size:12px;border-top:none;padding-top:12px}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}
+.src summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
+.kpi b svg{width:18px;height:18px;vertical-align:-1px;margin-right:6px}
+.dots{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:-2px 0 8px}.dots span{display:inline-flex;align-items:center;gap:5px}
+.live{display:flex;align-items:center;gap:10px;min-height:40px;font-weight:600;cursor:pointer}
+.live input{width:18px;height:18px;accent-color:var(--accent);margin:0;flex:none}
+#liveN{margin-left:auto;font-weight:400;color:var(--mute);font-size:13px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;margin:0 0 6px}
+.chips button{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-height:30px;padding:0 8px 0 4px;border-radius:15px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 12px Archivo,system-ui;cursor:pointer}
+.chips button[aria-pressed=false]{opacity:.4;text-decoration:line-through}.chips button b{font-weight:400;color:var(--mute)}.chips svg{width:22px}
+.chips .all{padding:0 10px;color:var(--mute)}
+@media(max-width:600px){.panel{top:auto;bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:14px 14px 0 0;max-height:55%}}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
+.facts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font:500 12px/1.25 Archivo,system-ui}
+.facts button:hover{border-color:var(--mute)}
+.facts button[aria-pressed=true]{border:1.5px solid var(--accent);background:light-dark(#fbf1f2,#241418)}
+.facts .f-k{font-weight:700;font-size:11px;color:var(--mute);letter-spacing:.03em;text-transform:uppercase;display:flex;align-items:center;gap:5px}
+.facts .f-i{font-size:15px;letter-spacing:0}
+.facts .amp{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:4px}
+.amp.g{background:#2ea836}.amp.y{background:#f39200}.amp.r{background:#e4002b}
+.facts b{font:800 24px/1.1 Archivo,system-ui;font-stretch:112%;white-space:nowrap}
+.facts .f-s{color:var(--mute)}
+.q-now{font:700 16px/1.3 Archivo,system-ui;margin:12px 0 0}
+.ask{margin:8px 0 4px}
+.q-cur{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 38px 10px 12px;border-radius:10px;border:1.5px solid var(--accent);background:light-dark(#fbf1f2,#241418);color:var(--ink);font:700 17px/1.25 Archivo,system-ui;cursor:pointer;position:relative}
+.q-k{font:600 11px Archivo,system-ui;color:var(--mute);letter-spacing:.03em}
+.q-arr{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--accent)}
+.q-cur[aria-expanded=true] .q-arr{transform:translateY(-50%) rotate(180deg)}
+.q-list{border:1px solid var(--line);border-radius:10px;margin-top:6px;padding:2px 0 6px}
+.q-g{font:700 11px Archivo,system-ui;color:var(--mute);padding:10px 12px 2px;letter-spacing:.04em;text-transform:uppercase}
+.q-list button{display:block;width:100%;text-align:left;padding:7px 12px;min-height:38px;border:0;background:transparent;color:var(--ink);font:500 14px/1.3 Archivo,system-ui;cursor:pointer}
+.q-list button:hover{background:light-dark(#f4f5f7,#161b22)}
+.q-list button[aria-current=true]{font-weight:700;color:var(--accent)}
+#answer{border-color:var(--accent);margin-top:10px}
+details.opt{border-top:1px solid var(--line);margin:8px 0 0}
+details.opt>summary{cursor:pointer;font:600 13px Archivo,system-ui;min-height:38px;display:flex;align-items:center;gap:6px;list-style:none}
+details.opt>summary::-webkit-details-marker{display:none}
+details.opt>summary::before{content:'▸';color:var(--mute);font-size:11px}details.opt[open]>summary::before{content:'▾'}
+details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font-size:12px;text-align:right}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wxrows{display:flex;flex-direction:column;gap:5px;margin:8px 0}
+.wxrows .cr{display:grid;grid-template-columns:118px 1fr 52px;align-items:center;gap:8px;font-size:13px;cursor:pointer;border-radius:6px;padding:2px 4px}
+.wxrows .cr:hover{background:light-dark(#f4f5f7,#161b22)}
+.wxrows .cr.sel{background:light-dark(#eef2f7,#1b2330)}
+.wxrows .cr i{display:block;height:10px;border-radius:5px;background:var(--accent);min-width:3px}
+.wxrows .cr i.c{background:#7f8791}
+.wxrows .cr b{font:700 13px Archivo,system-ui;text-align:right;font-variant-numeric:tabular-nums}
+.wxrows .cr small{grid-column:1/-1;margin:-3px 0 2px;color:var(--mute);font-size:11px}
+.leg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin:6px 0}
+.leg i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#2ea836,#f3c300,#f39200,#e4002b,#7a0019)}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Karte Deutschland mit Bahnhöfen"></div>
+<aside class="panel">
+ <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html" aria-current="page">Bahn</a></nav>
+ <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Bahn und Wetter</h1>
+ <p class="sub" id="meta">Lade Auswertung …</p>
+ <div class="facts" id="facts" role="group" aria-label="Das Wichtigste"></div>
+ <p class="lab">Zug</p>
+ <div class="seg" data-f="art"><button data-v="F" aria-pressed="true">🚄 Fernverkehr</button><button data-v="R" aria-pressed="false">🚆 Regio</button><button data-v="S" aria-pressed="false">🚈 S-Bahn</button></div>
+ <p class="lab">Wetter</p>
+ <div class="seg" data-f="wx" id="wxSeg"></div>
+ <div class="find" id="answer" aria-live="polite"></div>
+ <p class="lab" id="rowsLab">So viele kommen zu spät (ab 6 min)</p>
+ <div class="wxrows" id="rows"></div>
+ <div class="nur-experte">
+  <p class="lab">So viele Halte fallen aus</p>
+  <div class="wxrows" id="crows"></div>
+  <p class="lab">Nach Tageszeit (zu spät, alle Wetter)</p>
+  <div class="wxrows" id="trows"></div>
+ </div>
+ <div class="leg" id="leg"></div>
+ <p class="lab" id="topLab"></p>
+ <ol class="top kurz" id="top"></ol>
+ <p class="lab">Die schlimmsten Tage</p>
+ <ol class="top kurz" id="days"></ol>
+ <div class="nur-experte">
+  <p class="lab">Regionen (Wetter vom nächsten Messort)</p>
+  <ol class="top" id="regs"></ol>
+  <p class="warn" id="note"></p>
+ </div>
+ <details class="src"><summary>Was ist das?</summary><p>Für jeden Halt eines DB-Zugs in Deutschland – Ankunft oder Abfahrt – steht fest, wie spät er war und ob er ausfiel. Dazu legt Staucast das Wetter, das zu dieser Stunde am nächstgelegenen von 40 Messorten des Deutschen Wetterdienstes herrschte. So sieht man, wie viel Regen, Schnee, Sturm und Hitze ausmachen, für ganz Deutschland und für jeden Bahnhof.</p><p>Zu spät heißt wie bei der DB: ab 6 Minuten. Sturm heißt Böen ab 62 km/h (Windstärke 8), Hitze ab 28 °C, Schnee/Glätte: Schnee, Schneeregen oder Niederschlag bei höchstens 1 °C. Ersatzbusse zählen nicht mit.</p></details>
+ <details class="src"><summary>Quellen und Lizenzen</summary><p id="dataInfo" style="margin:4px 0"></p><ul>
+  <li>Zugdaten: <a href="https://developers.deutschebahn.com" target="_blank" rel="noopener">Deutsche Bahn</a>, Timetables-API, gesammelt von <a href="https://huggingface.co/datasets/piebro/deutsche-bahn-data" target="_blank" rel="noopener">piebro/deutsche-bahn-data</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>; ausgewertet von Staucast</li>
+  <li>Wetter: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a> über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a></li>
+  <li>Lage der Bahnhöfe: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener">CC0</a></li>
+  <li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> (ODbL)</li>
+ </ul></details>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+</aside>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/leaflet-maplibre-gl.js"></script>
+<script src="basemap.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
+const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
+const map=L.map('map',{preferCanvas:true,zoomControl:false,zoomSnap:.25});
+// ganz Deutschland neben dem Menü (Handy: über dem Menü unten); vor dem Kartenhintergrund setzen, der braucht einen Ausschnitt
+const DE=L.latLngBounds([47.3,5.9],[55.05,15.0]);
+map.fitBounds(DE,innerWidth>600?{paddingTopLeft:[410,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,8],paddingBottomRight:[8,Math.round(innerHeight*.55)]});
+L.control.zoom({position:'topright'}).addTo(map);
+HHBase(map,{dark});
+
+const ART={F:'Fernverkehr',R:'Regio',S:'S-Bahn'},AI={F:'🚄',R:'🚆',S:'🚈'},ZUG={F:'Fernzügen',R:'Regionalzügen',S:'S-Bahnen'},ZUGN={F:'Fernzüge',R:'Regionalzüge',S:'S-Bahnen'};
+const WXN={t:'trocken',n:'Regen',s:'Schnee, Glätte',w:'Sturm',h:'Hitze'},WXI={t:'☀️',n:'🌧️',s:'❄️',w:'🌪️',h:'🔥'},ORDER=['t','n','s','w','h'];
+const ZB={frueh:'6–9 Uhr',tag:'9–15 Uhr',abend:'15–19 Uhr',nacht:'19–6 Uhr'};
+// Anteile: zu spät unter den gefahrenen Halten, Ausfall unter allen Halten
+const late=x=>x&&x[0]-x[2]>0?x[1]/(x[0]-x[2])*100:null, canc=x=>x&&x[0]?x[2]/x[0]*100:null;
+const von10=p=>{const k=Math.round(p/10);return k<=0?'weniger als 1 von 10':k>=10?'fast alle':`etwa ${k} von 10`};
+const jeder=p=>p>=50?'mehr als jeder 2.':`etwa jeder ${Math.max(2,Math.round(100/p))}.`;
+let D=null,st={art:'F',wx:'alle'},layer=L.layerGroup().addTo(map),marks=[];
+
+function seg(f,v){document.querySelectorAll(`.seg[data-f="${f}"] button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))}
+document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;st[b.closest('.seg').dataset.f]=b.dataset.v;draw()});
+
+function wxSeg(){const g=D.gesamt[st.art]||{};const have=ORDER.filter(w=>(g[w]?.[0]||0)>=300);
+ if(st.wx!=='alle'&&!have.includes(st.wx))st.wx='alle';
+ $('wxSeg').innerHTML=`<button data-v="alle">Alle</button>`+have.map(w=>`<button data-v="${w}">${WXI[w]} ${WXN[w]}</button>`).join('');seg('wx',st.wx);seg('art',st.art)}
+
+function facts(){
+ const amp=(p,g,y)=>p>=g?'g':p>=y?'y':'r';
+ const card=(k,ic,val,txt,lv,title,act)=>`<button data-act="${act}" title="${esc(title)}" aria-pressed="${act==='art:'+st.art}"><span class="f-k"><span class="f-i">${ic}</span>${k}</span><b><i class="amp ${lv}"></i>${val}</b><span class="f-s">${txt}</span></button>`;
+ let h='';for(const a of ['F','R','S']){const x=D.gesamt[a]?.alle;if(!x)continue;const p=100-late(x);
+  h+=card(ART[a],AI[a],fmt(p)+' %','pünktlich',amp(p,a==='F'?80:90,a==='F'?65:80),`${fmt(p,1)} % der Halte unter 6 min Verspätung, ${fmt(canc(x),1)} % fallen aus`,'art:'+a)}
+ // stärkster Wetter-Effekt beim gewählten Zug: Ausfälle bei Sturm oder Verspätung bei Regen
+ const g=D.gesamt[st.art]||{},t=g.t,w=g.w,n=g.n;
+ if(t&&w&&w[0]>=300&&canc(t)>0){const f=canc(w)/canc(t);h+=card('Sturm','🌪️',fmt(f,1).replace(',0','')+'×','so viele Ausfälle',f>=2?'r':f>=1.3?'y':'g',`${ART[st.art]}: ${fmt(canc(w),1)} % Ausfälle bei Sturm, ${fmt(canc(t),1)} % bei trockenem Wetter`,'wx:w')}
+ else if(t&&n){const d=late(n)-late(t);h+=card('Regen','🌧️',(d>=0?'+':'')+fmt(d,1)+' Pkt.','mehr zu spät',d>=5?'r':d>=2?'y':'g','','wx:n')}
+ $('facts').innerHTML=h}
+$('facts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[k,v]=b.dataset.act.split(':');st[k]=v;if(k==='art')st.wx='alle';draw()});
+
+function bars(el,rows,fmtv){const mx=Math.max(...rows.map(r=>r.v||0),1);
+ el.innerHTML=rows.map(r=>`<div class="cr${r.sel?' sel':''}" ${r.w?`data-w="${r.w}"`:''} title="${esc(r.t||'')}"><span>${r.l}</span><i class="${r.c||''}" style="width:${Math.max(2,r.v/mx*100)}%"></i><b>${fmtv(r.v)}</b>${r.s?`<small>${r.s}</small>`:''}</div>`).join('')}
+$('rows').addEventListener('click',e=>{const r=e.target.closest('[data-w]');if(r){st.wx=st.wx===r.dataset.w?'alle':r.dataset.w;draw()}});
+
+function answer(){const g=D.gesamt[st.art]||{},t=g.t,z=ZUG[st.art];
+ if(!t){$('answer').textContent='Noch keine Daten.';return}
+ const w=st.wx==='alle'?null:st.wx,lines=[];
+ if(!w||w==='t'){lines.push(`Bei trockenem Wetter kommen <b>${von10(late(t))}</b> ${z} zu spät (${fmt(late(t))} %).`);
+  const worst=ORDER.filter(k=>k!=='t'&&g[k]&&g[k][0]>=300).sort((a,b)=>late(g[b])-late(g[a]))[0];
+  if(worst)lines.push(`Am schlimmsten ist ${WXI[worst]} ${WXN[worst]}: ${fmt(late(g[worst]))} % zu spät${canc(g[worst])>canc(t)*1.3?`, und ${jeder(canc(g[worst]))} Halt fällt aus`:''}.`)}
+ else{const x=g[w],dl=late(x)-late(t),r=canc(x)/canc(t);
+  lines.push(`Bei ${WXI[w]} <b>${WXN[w]}</b> kommen <b>${von10(late(x))}</b> ${z} zu spät (${fmt(late(x))} %), bei trockenem Wetter ${fmt(late(t))} %.`);
+  lines.push(Math.abs(dl)<1?'Bei der Verspätung macht das kaum einen Unterschied.':dl>0?`Das sind ${fmt(dl,1)} Prozentpunkte mehr.`:`Erstaunlich: ${fmt(-dl,1)} Prozentpunkte weniger.`);
+  if(r>=1.2)lines.push(`Ausfälle: ${fmt(canc(x),1)} % statt ${fmt(canc(t),1)} %, also ${fmt(r,1)}-mal so viele.`)}
+ $('answer').innerHTML=lines.join(' ')}
+
+function stationVal(s){const v=s[3][st.art];if(!v)return null;const k=st.wx==='alle'?'alle':st.wx,x=v[k];
+ const min=st.art==='F'?60:200;if(!x||x[0]-x[2]<(st.wx==='alle'?min*3:min))return null;return {x,v}}
+const COLS=['#2ea836','#f3c300','#f39200','#e4002b','#7a0019'];
+function color(p,lo,hi){const f=Math.max(0,Math.min(.999,(p-lo)/(hi-lo||1)))*(COLS.length-1),i=Math.floor(f),t=f-i;
+ const h=c=>[1,3,5].map(j=>parseInt(c.slice(j,j+2),16)),a=h(COLS[i]),b=h(COLS[Math.min(i+1,COLS.length-1)]);
+ return`rgb(${a.map((v,j)=>Math.round(v+(b[j]-v)*t)).join(',')})`}
+function popup(s){const v=s[3][st.art]||{};
+ const rows=['alle',...ORDER].filter(k=>v[k]&&v[k][0]-v[k][2]>=(st.art==='F'?30:100)).map(k=>`<tr><td>${k==='alle'?'Alle':WXI[k]+' '+WXN[k]}</td><td style="text-align:right;padding-left:10px"><b>${fmt(late(v[k]))} %</b></td><td style="text-align:right;padding-left:10px;color:#7f8791">${fmt(canc(v[k]),1)} %</td></tr>`).join('');
+ return`<b>${esc(s[0])}</b><br><span style="color:#7f8791">${AI[st.art]} ${ART[st.art]} · ${fmt(v.alle?.[0])} Halte</span><table style="margin-top:4px;font-size:13px"><tr style="color:#7f8791;font-size:11px"><td></td><td style="text-align:right">zu spät</td><td style="text-align:right">fällt aus</td></tr>${rows}</table>`}
+
+function mapDraw(){layer.clearLayers();marks=[];
+ const vals=D.bahnhoefe.map(s=>({s,r:stationVal(s)})).filter(o=>o.r);
+ const ps=vals.map(o=>late(o.r.x)).sort((a,b)=>a-b),q=f=>ps[Math.floor(f*(ps.length-1))]||0,lo=q(.05),hi=q(.95);
+ $('leg').innerHTML=vals.length?`<span>${fmt(lo)} %</span><i></i><span>${fmt(hi)} % zu spät</span>`:'';
+ const mx=Math.max(...vals.map(o=>o.r.x[0]),1);
+ vals.sort((a,b)=>b.r.x[0]-a.r.x[0]);
+ for(const o of vals){const p=late(o.r.x);
+  const m=L.circleMarker([o.s[1],o.s[2]],{radius:2.5+Math.sqrt(o.r.x[0]/mx)*9,color:dark?'#0e1116':'#fff',weight:.6,fillColor:color(p,lo,hi),fillOpacity:.88}).bindPopup(()=>popup(o.s)).addTo(layer);
+  marks.push({s:o.s,m,p,x:o.r.x})}
+ return vals}
+
+function topList(vals){const w=st.wx==='alle'?null:st.wx;let items;
+ if(w&&w!=='t'){$('topLab').textContent=`Wo ${WXN[w]} am meisten ausmacht`;
+  items=marks.map(k=>{const t=k.s[3][st.art].t;if(!t||t[0]<(st.art==='F'?60:200))return null;return{k,v:k.p-late(t),sub:`${fmt(late(t))} % → ${fmt(k.p)} % zu spät`}}).filter(Boolean).sort((a,b)=>b.v-a.v).slice(0,15);
+  $('top').innerHTML=items.map((o,i)=>`<li data-i="${i}"><span>${esc(o.k.s[0])}<br><span class="ln">${o.sub}</span></span><span class="v">+${fmt(o.v)} Pkt.</span></li>`).join('')}
+ else{$('topLab').textContent=`Hier kommen ${ZUGN[st.art]} am häufigsten zu spät${w?' (trocken)':''}`;
+  items=[...marks].sort((a,b)=>b.p-a.p).slice(0,15).map(k=>({k}));
+  $('top').innerHTML=items.map((o,i)=>`<li data-i="${i}"><span>${esc(o.k.s[0])}<br><span class="ln">${fmt(canc(o.k.x),1)} % fallen aus · ${fmt(o.k.x[0])} Halte</span></span><span class="v">${fmt(o.k.p)} %</span></li>`).join('')}
+ $('top').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const k=items[+li.dataset.i].k;map.setView([k.s[1],k.s[2]],Math.max(map.getZoom(),10));k.m.openPopup()}}
+
+function days(){const a=st.art,rows=D.tage.map(([d,v,w])=>({d,x:v[a],w})).filter(r=>r.x&&r.x[0]>500);
+ const top=rows.sort((p,q)=>late(q.x)-late(p.x)).slice(0,10);
+ const wic=w=>ORDER.filter(k=>k!=='t'&&(w[k]||0)>=.12).sort((p,q)=>w[q]-w[p]).map(k=>WXI[k]).join('')||WXI.t;
+ $('days').innerHTML=top.map((r,i)=>`<li data-i="${i}"><span>${wic(r.w)} ${new Date(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}<br><span class="ln">${fmt(canc(r.x),1)} % fielen aus</span></span><span class="v">${fmt(late(r.x))} %</span></li>`).join('')}
+
+function more(){const g=D.gesamt[st.art]||{};const ks=ORDER.filter(k=>g[k]&&g[k][0]>=300);
+ bars($('rows'),ks.map(k=>({w:k,sel:st.wx===k,l:`${WXI[k]} ${WXN[k]}`,v:late(g[k]),s:k==='t'?'':'',t:`${fmt(g[k][0])} Halte`})),v=>fmt(v)+' %');
+ bars($('crows'),ks.map(k=>({l:`${WXI[k]} ${WXN[k]}`,v:canc(g[k]),c:'c'})),v=>fmt(v,1)+' %');
+ const z=D.zeit[st.art]||{};bars($('trows'),['werktag','wochenende'].flatMap(we=>Object.keys(ZB).filter(b=>z[`${we}-${b}`]).map(b=>({l:`${we==='werktag'?'Mo–Fr':'Sa, So'} ${ZB[b]}`,v:late(z[`${we}-${b}`].alle)}))),v=>fmt(v)+' %');
+ const rg=Object.entries(D.orte).map(([n,o])=>{const v=o.s[st.art];return v&&v.t&&v.n?{n,t:late(v.t),r:late(v.n),c:v.alle}:null}).filter(Boolean).sort((a,b)=>(b.r-b.t)-(a.r-a.t));
+ $('regs').innerHTML=rg.map((o,i)=>`<li data-i="${i}"><span>${esc(o.n)}<br><span class="ln">☀️ ${fmt(o.t)} % · 🌧️ ${fmt(o.r)} % zu spät</span></span><span class="v">${o.r-o.t>=0?'+':''}${fmt(o.r-o.t,1)} Pkt.</span></li>`).join('');
+ $('note').textContent=`Ein Halt ist eine Ankunft oder Abfahrt eines Zugs an einem Bahnhof. Bahnhöfe mit wenigen Halten bei einem Wetter sind ausgeblendet. Pünktlich heißt: weniger als ${D.spaet_ab} min zu spät, ausgefallene Halte nicht mitgezählt.`}
+
+function draw(){wxSeg();facts();answer();more();const v=mapDraw();topList(v);days();
+ $('rowsLab').textContent=`So viele ${ZUGN[st.art]} kommen zu spät (ab ${D.spaet_ab} min) – antippen zum Filtern`}
+
+const mname=m=>new Date(m+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+fetch('data/bahn.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;
+ const ms=d.monate,n=Object.values(d.gesamt).reduce((s,a)=>s+(a.alle?.[0]||0),0);
+ $('meta').textContent=`Alle DB-Halte in Deutschland, ${ms.length>1?mname(ms[0])+' bis '+mname(ms.at(-1)):mname(ms[0])}`;
+ $('dataInfo').textContent=`${fmt(n)} Halte an ${fmt(d.bahnhoefe.length)} Bahnhöfen, ausgewertet ${new Date(d.stand).toLocaleDateString('de-DE')}.`;
+ draw()}).catch(e=>{$('meta').textContent='Auswertung noch nicht da ('+e.message+').'});
+}
+</script>
+<script src="zaehler.js" defer></script>
+</body>
+</html>
