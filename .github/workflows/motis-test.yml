@@ -1,0 +1,145 @@
+# Test: Wie viel Speicher braucht ein eigener MOTIS-Server (Routen, Live-Fahrzeuge, Adresssuche)?
+# Nur Daten, die auch kommerziell genutzt werden dürfen:
+#   Fahrpläne DELFI (CC BY 4.0), Echtzeit DELFI über Mobilithek (CC BY-SA 4.0), Karte OpenStreetMap (ODbL).
+# Läuft nur auf dem Zweig "motis-test". Ergebnisse landen im Zweig "motis-ergebnis-<gebiet>".
+name: MOTIS-Test
+
+on:
+  push:
+    branches: [motis-test]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        gebiet: [hamburg, deutschland]
+    env:
+      MOTIS: https://github.com/motis-project/motis/releases/download/v2.11.4/motis-linux-amd64.tar.bz2
+      DELFI: https://www.opendata-oepnv.de/ht/de/datensaetze/sharing?tx_vrrkit_view%5Bsharing%5D=eyJkYXRhc2V0IjoiZGV1dHNjaGxhbmR3ZWl0ZS1zb2xsZmFocnBsYW5kYXRlbi1ndGZzIn0
+      RT: https://stc.traines.eu/mirror/german-delfi-gtfs-rt/latest.original.gtfs-sa.pbf
+      UA: "staucast/1.0 (+https://staucast.de)"
+    steps:
+      - name: Platz und Auslagerungsspeicher schaffen
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          # Auslagerung, damit der Import auch über 16 GB fertig wird; gemessen wird trotzdem der echte Bedarf
+          sudo swapoff -a || true
+          sudo fallocate -l 32G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2
+          mkdir -p ~/m
+          { echo "## Rechner"; nproc; free -g; df -h / /mnt; } | tee ~/m/rechner.txt
+
+      - name: Laden
+        working-directory: /mnt
+        run: |
+          sudo chown $USER /mnt
+          curl -sSL "$MOTIS" | tar xj
+          # Programm liegt je nach Version direkt oder in einem Unterordner
+          MB=$(find . -maxdepth 2 -name motis -type f | head -1); [ "$MB" = ./motis ] || cp -r "$(dirname "$MB")"/. .
+          ls
+          curl -sSL -A "$UA" -o delfi.zip "$DELFI"
+          if [ "${{ matrix.gebiet }}" = hamburg ]; then
+            curl -sSL -o osm.pbf https://download.geofabrik.de/europe/germany/hamburg-latest.osm.pbf
+          else
+            curl -sSL -o osm.pbf https://download.geofabrik.de/europe/germany-latest.osm.pbf
+          fi
+          ls -la | tee -a ~/m/rechner.txt
+
+      - name: Einstellungen
+        working-directory: /mnt
+        run: |
+          ./motis config osm.pbf delfi.zip
+          pip install --quiet pyyaml
+          python3 - <<'PY'
+          import yaml, os
+          c = yaml.safe_load(open("config.yml"))
+          ds = c["timetable"]["datasets"]
+          name = next(iter(ds))
+          ds[name]["rt"] = [{"url": os.environ["RT"]}]
+          c["timetable"].update({"railviz": True, "first_day": -1, "num_days": 365, "update_interval": 60})
+          c.update({"geocoding": True, "reverse_geocoding": True, "street_routing": True})
+          c.pop("tiles", None)
+          c["server"] = {"host": "127.0.0.1", "port": 8080, "web_folder": "ui"}
+          yaml.safe_dump(c, open("config.yml", "w"), allow_unicode=True, sort_keys=False)
+          PY
+          cat config.yml | tee ~/m/config.yml
+
+      - name: Import (mit Speichermessung)
+        working-directory: /mnt
+        run: |
+          # alle 5 s: belegter Speicher + Auslagerung in MB
+          ( while true; do echo "$(date +%T) $(free -m | awk '/Mem:/{m=$3} /Swap:/{s=$3} END{print m, s, m+s}')"; sleep 5; done ) > ~/m/speicher-import.txt &
+          SAMPLER=$!
+          start=$(date +%s)
+          /usr/bin/time -v ./motis import > ~/m/import.log 2> ~/m/import-time.txt || echo "IMPORT FEHLGESCHLAGEN" | tee -a ~/m/import.log
+          echo "Dauer: $(( ($(date +%s) - start) / 60 )) min" | tee ~/m/import-dauer.txt
+          kill $SAMPLER || true
+          du -sh data | tee ~/m/datengroesse.txt
+
+      - name: Server und Abfragen
+        working-directory: /mnt
+        run: |
+          ./motis server > ~/m/server.log 2>&1 &
+          for i in $(seq 1 120); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 5; done
+          sleep 90  # einmal Echtzeit holen lassen
+          PID=$(pgrep -f "motis server" | head -1)
+          grep -E "VmRSS|VmHWM|VmSwap" /proc/$PID/status | tee ~/m/server-speicher.txt
+          T=$(date -u -d "+1 hour" +%Y-%m-%dT%H:%M:00Z)
+          q() { name=$1; url=$2
+            s=$(date +%s%N); code=$(curl -s -o ~/m/antwort-$name.json -w "%{http_code}" "http://127.0.0.1:8080$url"); e=$(( ($(date +%s%N) - s) / 1000000 ))
+            echo "$name: HTTP $code, $e ms, $(stat -c %s ~/m/antwort-$name.json) Bytes" | tee -a ~/m/abfragen.txt; }
+          q plan-hh "/api/v1/plan?fromPlace=53.5503,9.9353&toPlace=53.5876,10.0446&time=$T&numItineraries=4"
+          q plan-hh-muc "/api/v1/plan?fromPlace=53.5530,10.0069&toPlace=48.1402,11.5600&time=$T&numItineraries=3"
+          q plan-rad "/api/v1/plan?fromPlace=53.5503,9.9353&toPlace=53.5876,10.0446&time=$T&directModes=BIKE&transitModes=&maxDirectTime=10800"
+          q plan-auto "/api/v1/plan?fromPlace=53.5503,9.9353&toPlace=53.5876,10.0446&time=$T&directModes=CAR&transitModes=&maxDirectTime=10800"
+          q geocode "/api/v1/geocode?text=Jungfernstieg&language=de"
+          q trips-hh "/api/v1/map/trips?zoom=14&min=53.39,9.73&max=53.74,10.33&startTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)&endTime=$(date -u -d '+3 min' +%Y-%m-%dT%H:%M:%SZ)"
+          q trips-de "/api/v1/map/trips?zoom=8&min=47.2,5.8&max=55.1,15.1&startTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)&endTime=$(date -u -d '+1 min' +%Y-%m-%dT%H:%M:%SZ)"
+          python3 - <<'PY' | tee -a ~/m/abfragen.txt
+          import json, os
+          d = os.path.expanduser("~/m")
+          def ld(n):
+              try: return json.load(open(f"{d}/antwort-{n}.json"))
+              except Exception as e: return {"fehler": str(e)}
+          for n in ("plan-hh", "plan-hh-muc"):
+              p = ld(n)
+              for it in (p.get("itineraries") or [])[:3]:
+                  legs = " > ".join(f'{l.get("mode")} {l.get("routeShortName") or ""}'.strip() for l in it.get("legs", []))
+                  rt = any(l.get("realTime") for l in it.get("legs", []))
+                  print(f'{n}: {it.get("duration", 0)//60} min, {legs}, Echtzeit: {rt}')
+          g = ld("geocode"); print("geocode:", [x.get("name") for x in g[:3]] if isinstance(g, list) else g)
+          for n in ("trips-hh", "trips-de"):
+              t = ld(n)
+              if isinstance(t, list): print(f"{n}: {len(t)} Abschnitte, davon Echtzeit {sum(1 for x in t if x.get('realTime'))}")
+              else: print(n, t)
+          PY
+          grep -E "VmRSS|VmHWM|VmSwap" /proc/$PID/status | sed 's/^/nach Abfragen: /' | tee -a ~/m/server-speicher.txt
+
+      - name: Ergebnis speichern
+        if: always()
+        run: |
+          cd ~/m
+          rm -f antwort-*.json
+          {
+            echo "# MOTIS-Test ${{ matrix.gebiet }} ($(date -u +%Y-%m-%dT%H:%MZ))"
+            echo; echo '```'; cat rechner.txt 2>/dev/null; echo '```'
+            echo "## Import"; echo '```'; cat import-dauer.txt datengroesse.txt 2>/dev/null
+            grep -E "Maximum resident|Elapsed|Exit status" import-time.txt 2>/dev/null
+            echo "Höchster Speicher (RAM + Auslagerung, MB, inkl. System):"; sort -k4 -n speicher-import.txt 2>/dev/null | tail -1
+            echo "Grundlast vor dem Import:"; head -1 speicher-import.txt 2>/dev/null
+            echo '```'
+            echo "## Server"; echo '```'; cat server-speicher.txt 2>/dev/null; echo '```'
+            echo "## Abfragen"; echo '```'; cat abfragen.txt 2>/dev/null; echo '```'
+            echo "## Import-Log (Ende)"; echo '```'; tail -40 import.log 2>/dev/null; echo '```'
+            echo "## Server-Log (Ende)"; echo '```'; tail -30 server.log 2>/dev/null; echo '```'
+          } > ergebnis.md
+          git init -q . && git checkout -q -b ergebnis
+          git config user.name "staucast-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "MOTIS-Test ${{ matrix.gebiet }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/motis-ergebnis-${{ matrix.gebiet }}
