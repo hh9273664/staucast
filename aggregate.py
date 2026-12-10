@@ -10,6 +10,10 @@ import csv, glob, gzip, io, json, os, urllib.request, datetime as dt
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
+# Halt-Kennungen vom eigenen MOTIS-Server ("delfi_…") wie früher bei Transitous schreiben ("de-DELFI_…")
+import re as _re
+einheitlich = lambda k: _re.sub(r"(^|>)delfi_", r"\1de-DELFI_", k)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 TZ = ZoneInfo("Europe/Berlin")
@@ -191,6 +195,7 @@ for b in jl("bus-*.jsonl"):
     if c is None:
         continue
     for key, line, cat, loss, delay, plan in b["r"]:
+        key = einheitlich(key)
         if line and -600 <= delay <= 3600:  # Verspätung an der Abfahrt; Ausreißer (Datenfehler) weg
             line_n[line][c] += 1
             line_d[line][c] += delay
@@ -222,7 +227,7 @@ pairs = {}
 p = os.path.join(DATA, "pairs.json")
 if os.path.exists(p):
     with open(p, encoding="utf-8") as f:
-        pairs = json.load(f)
+        pairs = {einheitlich(k): v for k, v in json.load(f).items()}
 bus_out = []
 for key, cnt in pair_cnt.items():
     if key not in pairs or sum(cnt) < 1:

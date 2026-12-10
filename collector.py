@@ -170,7 +170,9 @@ def collect_bus(now):
         if x.get("mode") != "BUS" or not x.get("realTime"):
             continue
         fr, to = x.get("from", {}), x.get("to", {})
-        key = f'{fr.get("stopId")}>{to.get("stopId")}'
+        # gleiche Kennungen wie früher bei Transitous ("de-DELFI_…"), damit die Heatmap ihre Vergangenheit behält
+        sid = lambda s: "de-DELFI_" + s[6:] if str(s).startswith("delfi_") else s
+        key = f'{sid(fr.get("stopId"))}>{sid(to.get("stopId"))}'
         p = lambda k: dt.datetime.fromisoformat(x[k].replace("Z", "+00:00")).timestamp()
         try:
             run = p("arrival") - p("departure")
