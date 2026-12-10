@@ -2,7 +2,7 @@
 // Benutzt von index.html (Live-Karte) und heatmap.html.
 // const v = HHVehicles(map, {dark, filter:s=>bool, markLate:()=>bool, onCounts:(cnt,lateN)=>{}, onStatus:(text,err)=>{}});
 window.HHVehicles = function (map, o = {}) {
-  const TR = 'https://api.transitous.org/api/v1';
+  const TR = 'https://motis.staucast.de/api/v1';
   const CATS = [
     ['U', 'U-Bahn', '#0072bc', 'train', 3], ['S', 'S-Bahn', '#2ea836', 'train', 3], ['M', 'MetroBus', '#e2001a', 'bus'], ['X', 'XpressBus', '#00963f', 'bus'],
     ['B', 'Stadtbus', '#9c1c46', 'bus'], ['N', 'Nachtbus', '#4a4fb5', 'bus'], ['F', 'Fähre', '#009bb6', 'ship'], ['R', 'Regionalbahn', '#7f8791', 'train', 4],

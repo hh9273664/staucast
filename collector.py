@@ -18,9 +18,9 @@ import json, os, re, sys, time, urllib.request, urllib.parse, datetime as dt
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 os.makedirs(DATA, exist_ok=True)
-UA = {"User-Agent": "staucast/1.0 (+https://staucast.de; non-commercial)"}
+UA = {"User-Agent": "staucast/1.0 (+https://staucast.de)"}
 VL = "https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items"
-TR = "https://api.transitous.org/api/v1/map/trips"
+TR = "https://motis.staucast.de/api/v1/map/trips"
 WX = "https://api.brightsky.dev/current_weather?lat=53.55&lon=9.99"
 PK = "https://api.hamburg.de/datasets/v1/parkhaeuser/collections/parkhaeuser/items?f=json&limit=1000"
 BBOX = (53.39, 9.73, 53.74, 10.33)  # Süd, West, Nord, Ost (Hamburg)

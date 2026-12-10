@@ -3,7 +3,7 @@
 // Fußball heute (OpenLigaDB). Vergleich mit "üblich" aus der eigenen Auswertung (data/heatmap.json).
 //   HHJetzt(el, {catOf, badge, onLate(), onLine(line), onTraffic(), onPlace(ll)})
 window.HHJetzt = function (el, o) {
-  const TR = 'https://api.transitous.org/api/v1';
+  const TR = 'https://motis.staucast.de/api/v1';
   const VL = 'https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items';
   const BS = 'https://api.brightsky.dev';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
