@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stau &amp; HVV-Verspätungen in Hamburg live | Staucast</title>
-<meta name="description" content="Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen, Parkhäuser und Leihräder – kostenlos und ohne Anmeldung.">
+<meta name="description" content="Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.">
 <link rel="canonical" href="https://staucast.de/">
 <meta name="theme-color" content="#0e1116">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,14 +13,14 @@
 <meta property="og:site_name" content="Staucast">
 <meta property="og:locale" content="de_DE">
 <meta property="og:title" content="Stau &amp; HVV-Verspätungen in Hamburg live">
-<meta property="og:description" content="Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen, Parkhäuser und Leihräder – kostenlos und ohne Anmeldung.">
+<meta property="og:description" content="Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.">
 <meta property="og:url" content="https://staucast.de/">
 <meta property="og:image" content="https://staucast.de/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://staucast.de/#website", "url": "https://staucast.de/", "name": "Staucast", "inLanguage": "de"}, {"@type": "WebApplication", "name": "Staucast", "url": "https://staucast.de/", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": "Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen, Parkhäuser und Leihräder – kostenlos und ohne Anmeldung.", "inLanguage": "de", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "areaServed": {"@type": "City", "name": "Hamburg"}, "image": "https://staucast.de/og.png"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://staucast.de/#website", "url": "https://staucast.de/", "name": "Staucast", "inLanguage": "de"}, {"@type": "WebApplication", "name": "Staucast", "url": "https://staucast.de/", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": "Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.", "inLanguage": "de", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "areaServed": {"@type": "City", "name": "Hamburg"}, "image": "https://staucast.de/og.png"}]}</script>
 <script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
@@ -127,13 +127,12 @@ details.more .grp:first-of-type{border-top:0}
    <label class="row"><input type="checkbox" id="rwOn"> Baustellen <span class="n" id="rwN"></span></label>
    <label class="row"><input type="checkbox" id="evOn" checked> Fußballspiele (14 Tage) <span class="n" id="evN"></span></label>
   </div>
-  <div class="grp"><h2>Sharing</h2>
-   <label class="row"><input type="checkbox" id="rentOn"> Leihautos und -räder <span class="n" id="rentN"></span></label>
+  <div class="grp"><h2>Parken</h2>
    <label class="row"><input type="checkbox" id="parkOn"> Parkhäuser, freie Plätze <span class="n" id="parkN"></span></label>
   </div>
   </details>
-  <details class="src"><summary>Was ist Staucast?</summary><p>Staucast zeigt Busse, U-Bahnen, S-Bahnen und Fähren in Hamburg live auf der Karte, dazu Verspätungen, die aktuelle Verkehrslage und Staus, Baustellen, freie Parkhausplätze sowie Leihautos und -räder. Alles kostenlos, ohne Anmeldung und ohne Werbung.</p><p>Außerdem: <a href="route.html">Route bei jedem Wetter</a> – ist Bahn, Rad oder Auto bei Regen schneller? – und die <a href="heatmap.html">Heatmap</a>, wo Hamburg im Verkehr Zeit verliert.</p></details>
- <details class="src"><summary>Quellen und Lizenzen</summary><p style="margin:4px 0">Die Positionen der Fahrzeuge sind aus Fahrplan und Echtzeit-Verspätungen berechnet, nicht per GPS gemessen.</p><ul><li>Busse und Bahnen: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li><li>Leihautos und -räder: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>; <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Quellen</a></li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li><li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li><li>Wetter im Kasten „Hamburg jetzt“: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>; „üblich“ aus der eigenen Auswertung (<a href="heatmap.html">Heatmap</a>)</li></ul></details>
+  <details class="src"><summary>Was ist Staucast?</summary><p>Staucast zeigt Busse, U-Bahnen, S-Bahnen und Fähren in Hamburg live auf der Karte, dazu Verspätungen, die aktuelle Verkehrslage und Staus, Baustellen, und freie Parkhausplätze. Alles kostenlos, ohne Anmeldung und ohne Werbung.</p><p>Außerdem: <a href="route.html">Route bei jedem Wetter</a> – ist Bahn, Rad oder Auto bei Regen schneller? – und die <a href="heatmap.html">Heatmap</a>, wo Hamburg im Verkehr Zeit verliert.</p></details>
+ <details class="src"><summary>Quellen und Lizenzen</summary><p style="margin:4px 0">Die Positionen der Fahrzeuge sind aus Fahrplan und Echtzeit-Verspätungen berechnet, nicht per GPS gemessen.</p><ul><li>Busse und Bahnen: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li><li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li><li>Wetter im Kasten „Hamburg jetzt“: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>; „üblich“ aus der eigenen Auswertung (<a href="heatmap.html">Heatmap</a>)</li></ul></details>
  <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
  </div>
 </aside>
@@ -149,8 +148,8 @@ details.more .grp:first-of-type{border-top:0}
 <script>
 {
 const TR='https://motis.staucast.de/api/v1';
-// Leihfahrzeuge kommen vorerst noch von Transitous (eigener Server hat noch keine Sharing-Daten)
-const TRR='https://api.transitous.org/api/v1';
+// Leihfahrzeuge ausgeblendet, bis Quellen mit kommerziell nutzbarer Lizenz geklärt sind (Transitous erlaubt das nicht)
+const TRR=null;
 const VL='https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items';
 const JAM={fliessend:['Fließend','#5fae6a',1.5],dicht:['Dicht','#f39200',3],'zäh':['Zäh','#e4002b',4],gestaut:['Gestaut','#7a0019',5]};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -215,9 +214,9 @@ $('trafficOn').onchange=()=>{traffic.length?drawTraffic():loadTraffic()};
 $('onlyJam').onchange=drawTraffic;
 const tvis=()=>{const on=$('trafficOn').checked;$('tlegend').hidden=!on;$('onlyJam').closest('label').hidden=!on};tvis();$('trafficOn').addEventListener('change',tvis);
 
-// ---- Sharing (Transitous rentals, vorerst)
+// ---- Sharing (zurzeit aus, siehe TRR)
 async function loadRentals(){
- if(!$('rentOn').checked)return;
+ if(!TRR||!$('rentOn')?.checked)return;
  const b=map.getBounds();
  try{
   const r=await fetch(`${TRR}/rentals?min=${b.getSouth()},${b.getWest()}&max=${b.getNorth()},${b.getEast()}`);if(!r.ok)throw new Error(r.status);
@@ -255,7 +254,7 @@ async function loadParking(){
 $('parkOn').onchange=e=>{if(e.target.checked){parkLayer.addTo(map);loadParking()}else{map.removeLayer(parkLayer);$('parkN').textContent=''}};
 setInterval(loadParking,2*60e3);
 
-$('rentOn').onchange=e=>{if(e.target.checked){rentLayer.addTo(map);loadRentals()}else{map.removeLayer(rentLayer);$('rentN').textContent=''}};
+if($('rentOn'))$('rentOn').onchange=e=>{if(e.target.checked){rentLayer.addTo(map);loadRentals()}else{map.removeLayer(rentLayer);$('rentN').textContent=''}};
 
 // ---- "Weitere Ebenen": Zahl der eingeschalteten Ebenen im Titel; offen, wenn eine an ist
 const moreN=()=>{const n=[...$('more').querySelectorAll('input[type=checkbox]')].filter(c=>c.checked&&c.id!=='onlyJam').length;$('moreN').textContent=n?`(${n} an)`:''};
