@@ -19,11 +19,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gebiet: [hamburg, deutschland]
+        gebiet: [hamburg]  # Deutschland läuft noch aus dem vorigen Lauf
     env:
       MOTIS: https://github.com/motis-project/motis/releases/download/v2.11.4/motis-linux-amd64.tar.bz2
       DELFI: https://www.opendata-oepnv.de/ht/de/datensaetze/sharing?tx_vrrkit_view%5Bsharing%5D=eyJkYXRhc2V0IjoiZGV1dHNjaGxhbmR3ZWl0ZS1zb2xsZmFocnBsYW5kYXRlbi1ndGZzIn0
-      RT: https://stc.traines.eu/mirror/german-delfi-gtfs-rt/latest.original.gtfs-sa.pbf
+      # Echtzeit (Fahrtprognosen) und Störungsmeldungen, DELFI über Mobilithek, hier über einen Spiegel
+      RT: https://stc.traines.eu/mirror/german-delfi-gtfs-rt/latest.original.gtfs-rt.pbf
+      SA: https://stc.traines.eu/mirror/german-delfi-gtfs-rt/latest.original.gtfs-sa.pbf
       UA: "staucast/1.0 (+https://staucast.de)"
     steps:
       - name: Platz und Auslagerungsspeicher schaffen
@@ -62,7 +64,7 @@ jobs:
           c = yaml.safe_load(open("config.yml"))
           ds = c["timetable"]["datasets"]
           name = next(iter(ds))
-          ds[name]["rt"] = [{"url": os.environ["RT"]}]
+          ds[name]["rt"] = [{"url": os.environ["RT"]}, {"url": os.environ["SA"]}]
           c["timetable"].update({"railviz": True, "first_day": -1, "num_days": 365, "update_interval": 60})
           c.update({"geocoding": True, "reverse_geocoding": True, "street_routing": True})
           c.pop("tiles", None)
