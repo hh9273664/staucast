@@ -105,6 +105,9 @@ details.more .grp:first-of-type{border-top:0}
 .j-wl{display:flex;gap:2px;overflow-x:auto;margin:6px 0 4px;scrollbar-width:none}
 .j-wh{flex:1 0 34px;display:grid;justify-items:center;gap:1px;padding:3px 0;border-radius:6px;font-size:12px}.j-wh small{color:var(--mute);font-size:10px;min-height:12px}.j-wh i{font-style:normal;font-size:15px}
 .j-wh.nass{background:color-mix(in srgb,#2f81f7 18%,transparent)}
+.j-warns{display:grid;gap:4px;margin:2px 0 6px}
+.j-warn{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:1px;padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--wc) 22%,transparent);border-left:4px solid var(--wc);font-size:12px}
+.j-warn b{font-size:13px;color:var(--ink)}.j-warn span{color:var(--mute)}.j-warn:focus-visible{outline:2px solid var(--accent)}
 .jetzt.min .j-wl{display:flex}.jetzt.min .j-wx .j-d{display:none}
 .q{width:100%;min-height:40px;font:16px Archivo,system-ui;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:6px 0 2px}
 .q:focus-visible,button.tog:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -139,6 +142,7 @@ details.more .grp:first-of-type{border-top:0}
    <label class="row"><input type="checkbox" id="trafficOn"> Verkehrslage anzeigen <span class="n" id="trafficN"></span></label>
    <div id="tlegend"></div>
    <label class="row"><input type="checkbox" id="onlyJam" checked> Nur dichten bis gestauten Verkehr</label>
+   <label class="row"><input type="checkbox" id="polOn"> Polizei-Meldungen (Sperrungen, Stau) <span class="n" id="polN"></span></label>
    <label class="row"><input type="checkbox" id="rwOn"> Baustellen <span class="n" id="rwN"></span></label>
    <label class="row"><input type="checkbox" id="evOn" checked> Fußballspiele (14 Tage) <span class="n" id="evN"></span></label>
   </div>
@@ -147,10 +151,14 @@ details.more .grp:first-of-type{border-top:0}
   </div>
   <div class="grp"><h2>Wetter</h2>
    <label class="row"><input type="checkbox" id="radarOn"> Regenradar (DWD)</label>
+   <label class="row"><input type="checkbox" id="warnOn"> Unwetterwarnungen (DWD)</label>
+  </div>
+  <div class="grp"><h2>Haltestellen</h2>
+   <label class="row"><input type="checkbox" id="stopsOn" checked> Haltestellen mit Abfahrten (beim Heranzoomen)</label>
   </div>
   </details>
   <details class="src"><summary>Was ist Staucast?</summary><p>Staucast zeigt Busse, U-Bahnen, S-Bahnen und Fähren in Hamburg live auf der Karte, dazu Verspätungen, die aktuelle Verkehrslage und Staus, Baustellen, und freie Parkhausplätze. Alles kostenlos, ohne Anmeldung und ohne Werbung.</p><p>Außerdem: <a href="route.html">Route bei jedem Wetter</a> – ist Bahn, Rad oder Auto bei Regen schneller? – und die <a href="heatmap.html">Heatmap</a>, wo Hamburg im Verkehr Zeit verliert.</p></details>
- <details class="src"><summary>Quellen und Lizenzen</summary><p style="margin:4px 0">Die Positionen der Fahrzeuge sind aus Fahrplan und Echtzeit-Verspätungen berechnet, nicht per GPS gemessen.</p><ul><li>Busse und Bahnen: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li><li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li><li>Regenradar: <a href="https://www.dwd.de/copyright" target="_blank" rel="noopener">Deutscher Wetterdienst</a></li><li>Wetter im Kasten „jetzt“: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>; „üblich“ aus der eigenen Auswertung (<a href="heatmap.html">Heatmap</a>)</li></ul></details>
+ <details class="src"><summary>Quellen und Lizenzen</summary><p style="margin:4px 0">Die Positionen der Fahrzeuge sind aus Fahrplan und Echtzeit-Verspätungen berechnet, nicht per GPS gemessen.</p><ul><li>Busse und Bahnen: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li><li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li><li>Regenradar und Wetterwarnungen: <a href="https://www.dwd.de/copyright" target="_blank" rel="noopener">Deutscher Wetterdienst</a> (Warnflächen alle 10 Minuten über den eigenen Server)</li><li>Verkehrsmeldungen: Freie und Hansestadt Hamburg, Polizei, <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">Datenlizenz Deutschland Namensnennung 2.0</a></li><li>Abfahrten an Haltestellen: eigener MOTIS-Server mit DELFI-Fahrplan und -Echtzeit</li><li>Wetter im Kasten „jetzt“: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>; „üblich“ aus der eigenen Auswertung (<a href="heatmap.html">Heatmap</a>)</li></ul></details>
  <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
  </div>
 </aside>
@@ -164,6 +172,8 @@ details.more .grp:first-of-type{border-top:0}
 <script src="events.js"></script>
 <script src="jetzt.js"></script>
 <script src="ortung.js"></script>
+<script src="abfahrten.js"></script>
+<script src="polizei.js"></script>
 <script>
 {
 const TR='https://motis.staucast.de/api/v1';
@@ -288,6 +298,24 @@ const radar=L.tileLayer.wms('https://maps.dwd.de/geoserver/dwd/wms',{layers:'dwd
 const radarSet=on=>{$('radarOn').checked=on;if(on){radar.setParams({_t:Math.floor(Date.now()/3e5)});radar.addTo(map)}else map.removeLayer(radar);moreN()};
 $('radarOn').onchange=e=>radarSet(e.target.checked);
 setInterval(()=>{if(map.hasLayer(radar))radar.setParams({_t:Math.floor(Date.now()/3e5)})},5*60e3);
+// ---- Unwetterwarnungen des DWD (Landkreise), vom eigenen Server alle 10 Minuten zwischengespeichert
+const warnL=L.geoJSON(null,{pane:'radar',interactive:false,attribution:'Warnungen: <a href="https://www.dwd.de/copyright" target="_blank" rel="noopener">Deutscher Wetterdienst</a>',
+ style:f=>{const c=(f.properties.ec_area_color||'255 235 59').split(' ').join(',');return{color:`rgb(${c})`,weight:1,fillColor:`rgb(${c})`,fillOpacity:.35,opacity:.8}},
+});
+let warnZeit=0;
+async function warnLaden(){try{const d=await(await fetch('https://motis.staucast.de/daten/warnungen.json')).json(),now=Date.now();
+ // schwerste Warnung oben
+ const R={Minor:1,Moderate:2,Severe:3,Extreme:4};d.features=d.features.filter(f=>!f.properties.expires||Date.parse(f.properties.expires)>now).sort((a,b)=>(R[a.properties.severity]||0)-(R[b.properties.severity]||0));
+ warnL.clearLayers();warnL.addData(d);warnZeit=now}catch(e){}}
+const warnSet=on=>{$('warnOn').checked=on;if(on){if(Date.now()-warnZeit>6e5)warnLaden();warnL.addTo(map)}else map.removeLayer(warnL);moreN()};
+setInterval(()=>{if(map.hasLayer(warnL))warnLaden()},10*60e3);
+$('warnOn').onchange=e=>warnSet(e.target.checked);
+// ---- Polizei-Meldungen
+const POL=HHPolizei(map,{count:n=>$('polN').textContent=n==null?'':n});
+$('polOn').onchange=e=>{e.target.checked?POL.an():POL.aus();moreN()};
+// ---- Haltestellen und Abfahrten
+HHAbfahrten(map,{TR,catOf:V.catOf,badge:V.badge,an:()=>$('stopsOn').checked,beimOeffnen:()=>{const j=$('jetzt');if(j&&!j.classList.contains('min'))j.querySelector('.j-min')?.click()}});
+$('stopsOn').addEventListener('change',()=>map.fire('moveend'));
 // ---- gewähltes Gebiet auf der Karte zeigen
 const areaLayer=L.layerGroup().addTo(map);
 const onArea=a=>{areaLayer.clearLayers();
@@ -295,7 +323,7 @@ const onArea=a=>{areaLayer.clearLayers();
  else if(a.m==='de')map.fitBounds([[47.3,5.9],[55.0,15.0]]);
  else if(a.c){const c=L.circle(a.c,{radius:a.r*1000,color:'#2f81f7',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(areaLayer);map.fitBounds(c.getBounds(),{padding:[20,20]})}};
 const J=HHJetzt($('jetzt'),{catOf:V.catOf,badge:V.badge,onArea,
- onRadar:()=>radarSet(!map.hasLayer(radar)),radarOn:()=>map.hasLayer(radar),
+ onRadar:()=>radarSet(!map.hasLayer(radar)),radarOn:()=>map.hasLayer(radar),onWarn:()=>{warnSet(true);if(map.getZoom()>8)map.setZoom(8)},
  center:()=>{const c=map.getCenter();return[c.lat,c.lng]},
  onLate:()=>{const c=$('markLate');c.checked=!c.checked;drawVehicles()},
  onLine:l=>{$('lineQ').value=l;$('lineQ').dispatchEvent(new Event('input'))},

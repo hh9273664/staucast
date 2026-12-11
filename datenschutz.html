@@ -32,10 +32,11 @@
 <p>Die Karten und Routen entstehen in deinem Browser. Er holt die Daten dafür direkt bei diesen Diensten; sie erhalten dabei deine IP-Adresse und die jeweilige Anfrage:</p>
 <ul>
 <li><b>OpenFreeMap</b> (tiles.openfreemap.org): Kartenhintergrund. Ohne WebGL ersatzweise <b>OpenStreetMap</b> (tile.openstreetmap.org, OpenStreetMap Foundation, Vereinigtes Königreich).</li>
-<li><b>Eigener Fahrplan-Server</b> (motis.staucast.de, betrieben von Staucast auf einem Server von one.com): Positionen von Bussen und Bahnen, Routen und Ortssuche, auch für das gewählte Gebiet im Kasten „jetzt“ (bei „Um mich“ der Kartenausschnitt um deinen Standort). Dabei werden der Kartenausschnitt, deine Suchbegriffe sowie Start, Ziel und Abfahrtszeit einer Routenanfrage übertragen.</li>
+<li><b>Eigener Fahrplan-Server</b> (motis.staucast.de, betrieben von Staucast auf einem Server von one.com): Positionen von Bussen und Bahnen, Routen und Ortssuche, auch für das gewählte Gebiet im Kasten „jetzt“ (bei „Um mich“ der Kartenausschnitt um deinen Standort). Außerdem die Abfahrten einer Haltestelle, wenn du sie antippst, und die Flächen der Wetterwarnungen, wenn du sie einschaltest (der Server holt sie vom Deutschen Wetterdienst). Dabei werden der Kartenausschnitt, deine Suchbegriffe sowie Start, Ziel und Abfahrtszeit einer Routenanfrage übertragen.</li>
 <li><b>Freie und Hansestadt Hamburg</b> (api.hamburg.de): Verkehrslage, Baustellen, Parkhäuser und Zählstellen.</li>
-<li><b>Bright Sky</b> (api.brightsky.dev): aktuelles Wetter und Vorhersage für das gewählte Gebiet auf der Live-Karte (Koordinaten auf etwa 1 km gerundet) und für den Startpunkt einer Route (Koordinaten und Zeit).</li>
+<li><b>Bright Sky</b> (api.brightsky.dev): aktuelles Wetter, Vorhersage und amtliche Warnungen für das gewählte Gebiet auf der Live-Karte (Koordinaten auf etwa 1 km gerundet) und für den Startpunkt einer Route (Koordinaten und Zeit).</li>
 <li><b>Deutscher Wetterdienst</b> (maps.dwd.de): Regenradar, nur wenn du es einschaltest. Dabei wird der Kartenausschnitt übertragen.</li>
+<li><b>Polizei Hamburg</b> (api.hamburg.de): Verkehrsmeldungen, nur wenn du die Ebene einschaltest. Es wird keine Position übertragen, nur die Anfrage nach der Liste.</li>
 <li><b>OpenLigaDB</b> (api.openligadb.de): Termine der Fußball-Heimspiele.</li>
 <li><b>InfraNode</b> (infranode.dev): Baustellen, falls die Stadt-Schnittstelle gerade nicht antwortet.</li>
 </ul>

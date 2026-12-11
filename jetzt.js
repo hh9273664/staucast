@@ -115,15 +115,23 @@ window.HHJetzt = function (el, o) {
     const now = new Date(), tomorrow = new Date(now.getTime() + 864e5);
     // Ort auf etwa 1 km runden: Bright Sky erfährt nie den genauen Standort
     const m = mitte(), lat = m[0].toFixed(2), lon = m[1].toFixed(2);
-    const [cur, fc] = await Promise.all([
+    const [cur, fc, al] = await Promise.all([
       fetch(`${BS}/current_weather?lat=${lat}&lon=${lon}`).then(r => r.json()),
-      fetch(`${BS}/weather?lat=${lat}&lon=${lon}&date=${day(now)}&last_date=${day(tomorrow)}&tz=Europe/Berlin`).then(r => r.json())]);
+      fetch(`${BS}/weather?lat=${lat}&lon=${lon}&date=${day(now)}&last_date=${day(tomorrow)}&tz=Europe/Berlin`).then(r => r.json()),
+      // amtliche Warnungen des DWD für diesen Ort (Unwetter, Glätte, Frost, Sturm …)
+      fetch(`${BS}/alerts?lat=${lat}&lon=${lon}`).then(r => r.ok ? r.json() : { alerts: [] }).catch(() => ({ alerts: [] }))]);
     const w = cur.weather || {}, kind = wxKind(w.precipitation_60, w.condition, w.temperature);
     const next = (fc.weather || []).filter(x => { const t = Date.parse(x.timestamp); return t > now.getTime() && t <= now.getTime() + 8 * 3600e3 })
-      .map(x => ({ t: new Date(x.timestamp), kind: wxKind(x.precipitation, x.condition, x.temperature), temp: x.temperature, p: x.precipitation || 0, cond: x.condition, icon: x.icon }));
+      .map(x => ({ t: new Date(x.timestamp), kind: wxKind(x.precipitation, x.condition, x.temperature), temp: x.temperature, p: x.precipitation || 0, cond: x.condition, icon: x.icon, rh: x.relative_humidity, tau: x.dew_point }));
     const wetNow = kind === 'nass' || kind === 'schnee';
     const change = next.find(x => wetNow ? (x.kind !== 'nass' && x.kind !== 'schnee') : (x.kind === 'nass' || x.kind === 'schnee'));
-    return { kind, temp: w.temperature, change, wetNow, next, wind: w.wind_gust_speed_10 ?? w.wind_speed_10, icon: w.icon, ort: A.m === 'de' ? await ortsname(m) : A.m === 'hh' ? 'Hamburg' : A.m === 'ich' ? 'bei dir' : A.name };
+    const warn = (al.alerts || []).filter(a => !a.expires || Date.parse(a.expires) > now.getTime())
+      .sort((a, b) => SEV.indexOf(b.severity) - SEV.indexOf(a.severity));
+    // Glättegefahr selbst abschätzen: um 0 °C und nass, oder Frost bei feuchter Luft (Reif)
+    const jetztH = { t: now, temp: w.temperature, p: w.precipitation_60 || 0, rh: w.relative_humidity };
+    const glatt = [jetztH, ...next].find(x => x.temp != null && ((x.temp <= 1 && x.p >= .1) || (x.temp <= 0 && (x.rh ?? 0) >= 90)));
+    const tmin = Math.min(...[jetztH, ...next].map(x => x.temp).filter(x => x != null));
+    return { kind, temp: w.temperature, change, wetNow, next, warn, glatt, tmin, wind: w.wind_gust_speed_10 ?? w.wind_speed_10, icon: w.icon, ort: A.m === 'de' ? await ortsname(m) : A.m === 'hh' ? 'Hamburg' : A.m === 'ich' ? 'bei dir' : A.name };
   }
 
   // ---- Fußball heute
@@ -141,6 +149,11 @@ window.HHJetzt = function (el, o) {
       `<span class="j-ic" aria-hidden="true">${ic}</span><span class="j-t">${title}</span><span class="j-v">${value}</span></button>` +
       (detail ? `<div class="j-d" id="jd-${id}">${detail}</div>` : '') + `</div>`;
   }
+  const SEV = ['minor', 'moderate', 'severe', 'extreme'];
+  const SEVC = { minor: '#f2c400', moderate: '#f39200', severe: '#e4002b', extreme: '#a0006e' };
+  const SEVN = { minor: 'Warnung', moderate: 'Markante Warnung', severe: 'Unwetterwarnung', extreme: 'Extreme Unwetterwarnung' };
+  const GLATT = /GLÄTTE|GLATTEIS|SCHNEE|EISREGEN|REIF/i;
+  const EV = s => String(s || '').toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
   const WXI = { 'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️', cloudy: '☁️', fog: '🌫', wind: '💨', rain: '🌧', sleet: '🌨', snow: '❄️', hail: '🌨', thunderstorm: '⛈' };
   function wetter(now) {
     const w = S.wx;
@@ -158,10 +171,23 @@ window.HHJetzt = function (el, o) {
     }
     const leiste = (w.next || []).slice(0, 8).map(x => `<span class="j-wh${x.kind === 'nass' || x.kind === 'schnee' ? ' nass' : ''}"><small>${x.t.getHours()}</small><i>${WXI[x.icon] || '·'}</i><b>${x.temp != null ? Math.round(x.temp) + '°' : ''}</b><small>${x.p >= .1 ? x.p.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : ''}</small></span>`).join('');
     const tone = w.kind === 'trocken' ? 'ok' : w.kind === 'hitze' ? 'mid' : w.kind === 'schnee' ? 'bad' : 'mid';
-    return `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
+    // amtliche Warnungen
+    const warn = (w.warn || []).slice(0, 3).map(a => `<button type="button" class="j-warn" style="--wc:${SEVC[a.severity] || SEVC.minor}" title="${esc(a.description_de || '')}">` +
+      `<b>⚠ ${esc(SEVN[a.severity] || 'Warnung')} vor ${esc(EV(a.event_de))}</b>` +
+      `<span>${a.onset && Date.parse(a.onset) > Date.now() ? 'ab ' + hm(new Date(a.onset)) + ' Uhr, ' : ''}${a.expires ? 'bis ' + new Date(a.expires).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''}</span></button>`).join('');
+    // Straßenwetter: nur im Winterhalbjahr bzw. wenn es kalt wird
+    const amtGlatt = (w.warn || []).find(a => GLATT.test(a.event_de || ''));
+    let strasse = '';
+    if (w.glatt || amtGlatt || (isFinite(w.tmin) && w.tmin <= 3)) {
+      const v = amtGlatt ? 'Glätte-Warnung' : w.glatt ? (w.glatt.t <= now ? 'Glättegefahr' : `Glätte ab ${hm(w.glatt.t)} Uhr möglich`) : 'keine Glätte erwartet';
+      const dd = `Tiefste Temperatur die nächsten Stunden: <b>${Math.round(w.tmin)} °C</b>. ` + (amtGlatt ? `Der Wetterdienst warnt vor ${esc(EV(amtGlatt.event_de))}. ` : '') +
+        (w.glatt || amtGlatt ? 'Um 0 °C mit Nässe oder Reif können Straßen, Brücken und Radwege glatt werden. Die Schätzung beruht auf Luftwerten, nicht auf Messungen an der Fahrbahn.' : 'Nach der Vorhersage bleibt es zu warm oder zu trocken für Glätte.');
+      strasse = row('sw', '🛣', 'Straßenwetter', v, amtGlatt || (w.glatt && w.glatt.t <= now) ? 'bad' : w.glatt ? 'mid' : 'ok', dd, '');
+    }
+    return (warn ? `<div class="j-warns">${warn}</div>` : '') + `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
       `<span class="j-wt"><b>${w.temp != null ? Math.round(w.temp) + ' °C' : ''}</b><span>${WXN[w.kind]}${w.ort ? ' · ' + esc(w.ort) : ''}</span></span>` +
       `<button type="button" class="j-radar${o.radarOn && o.radarOn() ? ' an' : ''}" title="Regenradar auf der Karte">Radar</button></div>` +
-      (leiste ? `<div class="j-wl" aria-label="Die nächsten Stunden">${leiste}</div>` : '') + `<div class="j-d">${d}</div></div>`;
+      (leiste ? `<div class="j-wl" aria-label="Die nächsten Stunden">${leiste}</div>` : '') + `<div class="j-d">${d}</div></div>` + strasse;
   }
   function render() {
     const now = new Date(), wx = S.wx && !S.wx.err ? S.wx.kind : 'trocken', c = cellOf(wx, now);
@@ -246,6 +272,7 @@ window.HHJetzt = function (el, o) {
     const sr = e.target.closest('.j-rad button');
     if (sr) { A.r = +sr.dataset.r; if (A.m === 'ich' || A.m === 'ort') neu(); else kopf(); return }
     if (e.target.closest('.j-radar')) { o.onRadar && o.onRadar(); render(); return }
+    if (e.target.closest('.j-warn')) { o.onWarn && o.onWarn(); return }
     const ln = e.target.closest('.j-line'); if (ln) { o.onLine && o.onLine(ln.dataset.line); return }
     if (e.target.closest('.j-min')) { const m = el.classList.toggle('min'), b = el.querySelector('.j-min'); b.textContent = m ? '+' : '–'; b.title = m ? 'Ausklappen' : 'Einklappen'; b.setAttribute('aria-expanded', String(!m)); return }
     const h = e.target.closest('.j-h'); if (!h) return;
