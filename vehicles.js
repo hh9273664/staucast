@@ -68,11 +68,20 @@ window.HHVehicles = function (map, o = {}) {
         const t = x.trips?.[0] || {}, line = t.routeShortName || '', k = catOf(x.mode, line), col = /^[0-9a-f]{6}$/i.test(x.routeColor || '') ? '#' + x.routeColor : null;
         return { trip: t.tripId, line, lab: short(k, line), cat: k, col: (CAT[k].shape === 'bus' ? null : col) || CAT[k].col, dep: Date.parse(x.departure), arr: Date.parse(x.arrival), delay: Math.round((Date.parse(x.departure) - Date.parse(x.scheduledDeparture)) / 6e4), rt: x.realTime, from: x.from?.name, to: x.to?.name, ll: decode(x.polyline) }
       });
+      // je Abschnitt: wann fährt dieselbe Fahrt weiter (für das Stehen am Halt)
+      { const by = {}; for (const s of segs) (by[s.trip] = by[s.trip] || []).push(s);
+        for (const l of Object.values(by)) { l.sort((a, b) => a.dep - b.dep); l.forEach((s, i) => s.next = l[i + 1] ? l[i + 1].dep : null) } }
       o.onStatus && o.onStatus(`Stand ${new Date().toLocaleTimeString('de-DE')} · ${new Set(segs.map(s => s.trip)).size} Fahrten ${wide ? 'in ganz Hamburg' : 'im Ausschnitt'}`);
       draw();
     } catch (e) { o.onStatus && o.onStatus('Fahrzeugdaten nicht erreichbar (' + e.message + ')', true) }
   }
 
+  // Anfahren und Bremsen statt gleichförmiger Fahrt: beschleunigen bis höchstens 20 s (höchstens ein Viertel der Zeit),
+  // dann gleichmäßig, am Ende genauso abbremsen. Gleiche Ankunftszeit wie im Fahrplan.
+  function fahrplan(now, s) {
+    const T = Math.max(1, s.arr - s.dep), f = Math.min(1, Math.max(0, (now - s.dep) / T)), a = Math.min(.25, 20e3 / T), v = 1 / (1 - a);
+    return f < a ? v * f * f / (2 * a) : f <= 1 - a ? v * (f - a / 2) : 1 - v * (1 - f) * (1 - f) / (2 * a);
+  }
   function draw() {
     const size = map.getSize(), dpr = Math.min(2, devicePixelRatio || 1), z = map.getZoom(), og = map.getPixelOrigin(), tl = map.containerPointToLayerPoint([0, 0]);
     if (cv.width !== size.x * dpr || cv.height !== size.y * dpr) { cv.width = size.x * dpr; cv.height = size.y * dpr; cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px' }
@@ -81,12 +90,15 @@ window.HHVehicles = function (map, o = {}) {
     if (!on) { o.onCounts && o.onCounts(cnt, 0); return }
     const focus = !!(o.wide && o.wide()), far = z < 13 && !focus, mpp = 156543.03 * Math.cos(map.getCenter().lat * Math.PI / 180) / 2 ** z; /* Meter pro Pixel */ let lateN = 0; const badges = [], k = Math.max(.55, Math.min(1.7, .55 + (z - 11) * .25)), off = { x: og.x + tl.x, y: og.y + tl.y }, now = Date.now(), seen = new Set(), ml = markLate();
     const stroke = dark ? 'rgba(10,12,16,.9)' : 'rgba(255,255,255,.95)';
-    const act = segs.filter(s => now >= s.dep && now <= s.arr).sort((a, b) => (CAT[a.cat].shape === 'train') - (CAT[b.cat].shape === 'train'));
+    // fahrende Abschnitte, dazu Fahrzeuge, die gerade an einem Halt stehen (Abschnitt eben zu Ende, Fahrt geht gleich weiter)
+    const fahrt = segs.filter(s => now >= s.dep && now <= s.arr), dran = new Set(fahrt.map(s => s.trip));
+    const halt = segs.filter(s => !dran.has(s.trip) && now > s.arr && now - s.arr < 90e3 && s.next != null && s.next > now && s.next - now < 120e3);
+    const act = fahrt.concat(halt).sort((a, b) => (CAT[a.cat].shape === 'train') - (CAT[b.cat].shape === 'train'));
     for (const s of act) {
       if (seen.has(s.trip)) continue; seen.add(s.trip); cnt[s.cat]++;
       if (!filter(s)) continue;
       const late = s.rt && s.delay >= 3;  /* gelber Ring immer, Schild und Abblenden nur mit markLate */ if (late) lateN++;
-      px(s, z); const head = s.len * (now - s.dep) / Math.max(1, s.arr - s.dep), c = CAT[s.cat];
+      px(s, z); const head = s.len * fahrplan(now, s), c = CAT[s.cat];
       const h = along(s, head), hx = h.x - off.x, hy = h.y - off.y;
       if (hx < -60 || hy < -60 || hx > size.x + 60 || hy > size.y + 60) continue;
       ctx.lineWidth = late ? 2.4 : 1.2; ctx.strokeStyle = late ? LATE : stroke; ctx.fillStyle = s.col; ctx.globalAlpha = ml && !late ? DIM : 1;
@@ -177,7 +189,7 @@ window.HHVehicles = function (map, o = {}) {
   let lastDraw = 0, cost = 4;
   function timed() { const t0 = performance.now(); draw(); cost = cost * .8 + (performance.now() - t0) * .2 }
   (function tick(t) {
-    const z = map.getZoom(), base = calm ? 5000 : z >= 15 ? 100 : z >= 14 ? 200 : z >= 13 ? 500 : 1000, every = Math.max(base, cost * 12);
+    const z = map.getZoom(), base = calm ? 5000 : z >= 14 ? 33 : z >= 13 ? 66 : z >= 12 ? 150 : 400, every = Math.max(base, cost * 12);
     if (!document.hidden && on && !moving && t - lastDraw >= every) { lastDraw = t; timed() }
     requestAnimationFrame(tick);
   })(0);

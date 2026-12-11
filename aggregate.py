@@ -6,7 +6,7 @@ Zellen: Wetter (trocken/nass/schnee/hitze) x Tageszeit (früh/tag/abend/nacht) x
 "ferien" = Werktag in den Hamburger Schulferien; Feiertage zählen wie Wochenende.
 Rad-Teil: Dauerzählstelle Gurlittinsel (stündlich seit 2014) + DWD-Wetter, wird einmal geladen und gecacht.
 """
-import csv, glob, gzip, io, json, os, urllib.request, datetime as dt
+import csv, glob, gzip, io, json, math, os, urllib.request, datetime as dt
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
@@ -228,6 +228,70 @@ p = os.path.join(DATA, "pairs.json")
 if os.path.exists(p):
     with open(p, encoding="utf-8") as f:
         pairs = {einheitlich(k): v for k, v in json.load(f).items()}
+
+
+# Manche Linien (vor allem XpressBusse) haben im Fahrplan keine Streckenform: dann wäre der Abschnitt eine gerade
+# Linie quer über Häuser und Autobahnen. Für solche Abschnitte einmalig den Straßenweg beim eigenen Server erfragen
+# und in pairs.json merken ("r": 1 = Straßenweg, 0 = nicht gefunden, dann bleibt die Gerade).
+def _dm(a, b):
+    k = math.cos(math.radians(a[0]))
+    return math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * k)
+
+
+def _poly(s, prec):
+    out, i, lat, lng, f = [], 0, 0, 0, 10 ** prec
+    while i < len(s):
+        vals = []
+        for _ in (0, 1):
+            sh = r = 0
+            while True:
+                c = ord(s[i]) - 63; i += 1; r |= (c & 31) << sh; sh += 5
+                if c < 32:
+                    break
+            vals.append(~(r >> 1) if r & 1 else r >> 1)
+        lat += vals[0]; lng += vals[1]
+        out.append([round(lat / f, 5), round(lng / f, 5)])
+    return out
+
+
+def strassenweg(a, b):
+    url = (f"https://motis.staucast.de/api/v1/plan?fromPlace={a[0]},{a[1]}&toPlace={b[0]},{b[1]}"
+           "&directModes=CAR&transitModes=&maxDirectTime=1800")
+    req = urllib.request.Request(url, headers={"User-Agent": "staucast-aggregate/1.0"})
+    d = json.load(urllib.request.urlopen(req, timeout=60))
+    for it in d.get("direct") or []:
+        g = []
+        for leg in it.get("legs", []):
+            lg = leg.get("legGeometry") or {}
+            if lg.get("points"):
+                g += _poly(lg["points"], lg.get("precision", 7))
+        if len(g) >= 2:
+            return g
+    return None
+
+
+geaendert = 0
+for key, pr in pairs.items():
+    g = pr.get("g") or []
+    if len(g) != 2 or "r" in pr or _dm(g[0], g[1]) < 400 or geaendert >= 2500:
+        continue
+    try:
+        w = strassenweg(g[0], g[1])
+    except Exception as e:
+        print("Straßenweg nicht abrufbar:", e)
+        break
+    lang = sum(_dm(w[i], w[i + 1]) for i in range(len(w) - 1)) if w else 0
+    # nur übernehmen, wenn der Weg plausibel ist (kein großer Umweg, Anfang und Ende nah an den Halten)
+    if w and lang < 2.5 * _dm(g[0], g[1]) + 300 and _dm(w[0], g[0]) < 250 and _dm(w[-1], g[1]) < 250:
+        pr["g"] = [g[0]] + w + [g[1]]
+        pr["r"] = 1
+    else:
+        pr["r"] = 0
+    geaendert += 1
+if geaendert:
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(pairs, f, ensure_ascii=False, separators=(",", ":"))
+    print("Straßenweg für", geaendert, "gerade Bus-Abschnitte gesucht")
 bus_out = []
 for key, cnt in pair_cnt.items():
     if key not in pairs or sum(cnt) < 1:
