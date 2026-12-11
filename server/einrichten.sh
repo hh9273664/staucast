@@ -111,6 +111,12 @@ $DOMAIN {
     reverse_proxy 127.0.0.1:8080
   }
   # alles andere (die eingebaute MOTIS-Oberfläche) führt zu staucast.de
+  handle /daten/* {
+    root * /var/lib/staucast
+    header Access-Control-Allow-Origin *
+    header Cache-Control "public, max-age=300"
+    file_server
+  }
   handle {
     redir https://staucast.de/ 302
   }
@@ -124,7 +130,28 @@ ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
 echo "== Erstes Einlesen (dauert etwa 15-30 Minuten)"
 systemctl daemon-reload
 sudo -u motis /opt/motis/aktualisieren.sh
-systemctl enable --now motis motis-update.timer
+# DWD-Warnflächen für die Live-Karte, alle 10 Minuten
+install -m 755 "$(dirname "$0")/warnungen.py" /opt/motis/warnungen.py
+cat > /etc/systemd/system/staucast-warnungen.service <<'EOF2'
+[Unit]
+Description=DWD-Warnungen fuer Staucast holen
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/motis/warnungen.py
+Nice=10
+EOF2
+cat > /etc/systemd/system/staucast-warnungen.timer <<'EOF2'
+[Unit]
+Description=DWD-Warnungen alle 10 Minuten
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target
+EOF2
+systemctl daemon-reload
+systemctl enable --now motis motis-update.timer staucast-warnungen.timer
 
 echo
 echo "Fertig. Test im Browser: https://$DOMAIN"
