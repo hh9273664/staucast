@@ -305,11 +305,11 @@ window.HHJetzt = function (el, o) {
       }
       if (A.m === 'ich' && !A.c) return;
       if (z <= 7) { A = { m: 'de', r: A.r }; neu(true); return }
-      if (A.m === 'hh' ? inHH(c) : abstand(mitte(), c) < Math.max(A.r, 5)) return;
+      if (A.m === 'hh' ? inHH(c) : abstand(mitte(), c) < 1.5) return;
       if (inHH(c)) { if (A.m !== 'hh') { A = { m: 'hh', r: A.r }; neu(true) } return }
       const name = await ortsname(c); if (nr !== folgt) return;
       A = { m: 'ort', r: A.r, c, name }; neu(true);
-    }, 1200) };
+    }, 100) };
   // Stadtwahl oben: Gebiet übernehmen (bei "Mein Standort" kommt die Position gleich mit)
   window.addEventListener('staucast:gebiet', e => { const a = e.detail; e.preventDefault(); zu();
     A = a.m === 'ort' ? { m: 'ort', r: a.r || A.r, c: a.c, name: a.name } : { m: a.m, r: a.r || A.r, c: a.c };

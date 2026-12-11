@@ -372,7 +372,7 @@ const J=HHJetzt($('jetzt'),{catOf:V.catOf,badge:V.badge,onArea,
 if(innerWidth<=600)$('jetzt').querySelector('.j-min').click();
 
 // ---- Takt
-let mt;map.on('moveend',()=>{clearTimeout(mt);mt=setTimeout(()=>{loadTraffic();loadRentals();J&&J.kartenWetter&&J.kartenWetter()},400)});
+let mt;map.on('moveend',()=>{clearTimeout(mt);J&&J.kartenWetter&&J.kartenWetter();mt=setTimeout(()=>{loadTraffic();loadRentals()},400)});
 loadTraffic();
 setInterval(loadTraffic,5*60e3);setInterval(loadRentals,2*60e3);
 }
