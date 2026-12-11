@@ -161,13 +161,13 @@ window.HHJetzt = function (el, o) {
     if (w.err) return row('wx', '🌤', 'Wetter', 'nicht erreichbar', 'none');
     const ic = WXI[w.icon] || (w.kind === 'schnee' ? '❄️' : w.kind === 'nass' ? '🌧' : '🌤');
     let d = w.change ? (w.wetNow ? `${w.kind === 'schnee' ? 'Schnee' : 'Regen'} bis etwa ${hm(w.change.t)} Uhr.` : `Ab etwa ${hm(w.change.t)} Uhr ${w.change.kind === 'schnee' ? 'Schnee oder Glätte' : 'Regen'}.`)
-      : w.wetNow ? 'Die nächsten Stunden weiter nass.' : 'Die nächsten Stunden trocken.';
+      : w.wetNow ? 'Bleibt nass.' : 'Bleibt trocken.';
     if (w.wind != null && w.wind >= 50) d += ` Böen bis ${Math.round(w.wind)} km/h.`;
     // was Regen oder Schnee um diese Zeit üblicherweise für Bus und Bahn in Hamburg bedeutet
     const bad = w.wetNow ? w.kind : w.change && !w.wetNow ? w.change.kind : null;
     if (bad && H && hhArt()) {
       const t = w.wetNow ? now : w.change.t, a = usualLate(cellOf(bad, t)), b = usualLate(cellOf('trocken', t));
-      if (a != null && b != null) d += ` Bei ${bad === 'schnee' ? 'Schnee' : 'Regen'} sind um diese Zeit üblicherweise ${pc(a)} der Fahrten verspätet, bei trockenem Wetter ${pc(b)}.`;
+      if (a != null && b != null) d += ` Dann meist ${pc(a)} Bahnen und Busse zu spät (trocken ${pc(b)}).`;
     }
     const leiste = (w.next || []).slice(0, 8).map(x => `<span class="j-wh${x.kind === 'nass' || x.kind === 'schnee' ? ' nass' : ''}"><small>${x.t.getHours()}</small><i>${WXI[x.icon] || '·'}</i><b>${x.temp != null ? Math.round(x.temp) + '°' : ''}</b><small>${x.p >= .1 ? x.p.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : ''}</small></span>`).join('');
     const tone = w.kind === 'trocken' ? 'ok' : w.kind === 'hitze' ? 'mid' : w.kind === 'schnee' ? 'bad' : 'mid';
@@ -179,9 +179,8 @@ window.HHJetzt = function (el, o) {
     const amtGlatt = (w.warn || []).find(a => GLATT.test(a.event_de || ''));
     let strasse = '';
     if (w.glatt || amtGlatt || (isFinite(w.tmin) && w.tmin <= 3)) {
-      const v = amtGlatt ? 'Glätte-Warnung' : w.glatt ? (w.glatt.t <= now ? 'Glättegefahr' : `Glätte ab ${hm(w.glatt.t)} Uhr möglich`) : 'keine Glätte erwartet';
-      const dd = `Tiefste Temperatur die nächsten Stunden: <b>${Math.round(w.tmin)} °C</b>. ` + (amtGlatt ? `Der Wetterdienst warnt vor ${esc(EV(amtGlatt.event_de))}. ` : '') +
-        (w.glatt || amtGlatt ? 'Um 0 °C mit Nässe oder Reif können Straßen, Brücken und Radwege glatt werden. Die Schätzung beruht auf Luftwerten, nicht auf Messungen an der Fahrbahn.' : 'Nach der Vorhersage bleibt es zu warm oder zu trocken für Glätte.');
+      const v = amtGlatt ? 'Glätte-Warnung' : w.glatt ? (w.glatt.t <= now ? 'Glättegefahr' : `Glätte ab ${hm(w.glatt.t)}`) : 'keine Glätte';
+      const dd = `Tiefstwert <b>${Math.round(w.tmin)} °C</b>.` + (amtGlatt ? ` Amtliche Warnung vor ${esc(EV(amtGlatt.event_de))}.` : w.glatt ? ' Nässe um 0 °C: Brücken und Radwege zuerst glatt (Schätzung).' : '');
       strasse = row('sw', '🛣', 'Straßenwetter', v, amtGlatt || (w.glatt && w.glatt.t <= now) ? 'bad' : w.glatt ? 'mid' : 'ok', dd, '');
     }
     return (warn ? `<div class="j-warns">${warn}</div>` : '') + `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
@@ -199,10 +198,9 @@ window.HHJetzt = function (el, o) {
     else {
       const share = tr.n ? tr.late / tr.n : 0, us = usualLate(c);
       const tone = share < .1 ? 'ok' : share < .2 ? 'mid' : 'bad';
-      let d = `${num(tr.late)} von ${num(tr.n)} Fahrten ${gebietIn()} sind gerade mindestens 3 min zu spät (${pc(share)})` + (tr.late ? `, im Schnitt <b>${Math.round(tr.avg)} min</b>` : '') + '.';
-      if (us != null && A.m === 'hh') d += ` Sonst um diese Zeit: ${pc(us)}.`;
-      if (tr.worst.length) d += `<div class="j-lines">Am meisten Verspätung: ${tr.worst.map(p => `<button type="button" class="j-line" data-line="${esc(p.line)}" title="Linie ${esc(p.line)} auf der Karte zeigen">${o.badge(p.line, p.k, p.col)} +${Math.round(p.d / p.n)}</button>`).join('')}</div>`;
-      h += row('tr', '🚌', 'Bus und Bahn', tr.late ? `${num(tr.late)} zu spät` : 'alle pünktlich', tone, d, 'late');
+      let d = `${num(tr.late)} von ${num(tr.n)} Fahrten ab 3 min zu spät` + (tr.late ? `, im Schnitt ${Math.round(tr.avg)} min` : '') + (us != null && A.m === 'hh' ? `. Sonst um diese Zeit ${pc(us)}.` : '.');
+      if (tr.worst.length) d += `<div class="j-lines">Am spätesten: ${tr.worst.map(p => `<button type="button" class="j-line" data-line="${esc(p.line)}" title="Linie ${esc(p.line)} auf der Karte zeigen">${o.badge(p.line, p.k, p.col)} +${Math.round(p.d / p.n)}</button>`).join('')}</div>`;
+      h += row('tr', '🚌', 'Bus und Bahn', tr.late ? `${pc(share)} zu spät` : 'alle pünktlich', tone, d, 'late');
     }
     // Straße (Verkehrslage gibt es nur für Hamburg)
     const rd = hhArt() ? S.rd : { skip: true };
@@ -211,17 +209,16 @@ window.HHJetzt = function (el, o) {
     else if (rd.err) h += row('rd', '🚗', 'Straße', 'nicht erreichbar', 'none');
     else {
       const us = usualShare(c), ratio = us ? rd.share / us : null;
-      const value = ratio == null ? `${pc(rd.share)} dicht bis gestaut` : ratio > 1.15 ? 'mehr Stau als üblich' : ratio < .87 ? 'weniger Stau als üblich' : 'wie üblich';
+      const value = `${pc(rd.share)} Stau` + (ratio == null ? '' : ratio > 1.15 ? ' ↑' : ratio < .87 ? ' ↓' : '');
       const tone = ratio == null ? 'mid' : ratio > 1.15 ? 'bad' : ratio < .87 ? 'ok' : 'mid';
-      let d = `Auf <b>${pc(rd.share)}</b> des erfassten Straßennetzes in Hamburg ist der Verkehr dicht oder steht, davon ${pc1(rd.heavy)} zäh oder gestaut.`;
-      d += us ? ` Sonst um diese Zeit: ${pc(us)}.` : ' Den Vergleich mit sonst gibt es, sobald genug Messungen gesammelt sind.';
+      let d = `Anteil der Straßen mit dichtem Verkehr oder Stau, davon ${pc1(rd.heavy)} zäh oder gestaut.` + (us ? ` Sonst um diese Zeit ${pc(us)}${ratio > 1.15 ? ', also mehr' : ratio < .87 ? ', also weniger' : ''}.` : '');
       h += row('rd', '🚗', 'Straße', value, tone, d, 'traffic');
     }
     // Fußball heute
     for (const e of hhArt() ? S.ev || [] : []) {
       const live = now >= e.from && now <= e.to;
       h += row('ev', '⚽', esc(e.title), live ? 'jetzt' : `${hm(e.kickoff)} Uhr`, live ? 'bad' : 'mid',
-        `${esc(e.venue)}. Etwa ${hm(e.from)} bis ${hm(e.to)} Uhr viel Verkehr rund um ${esc(e.area)}.`, 'ev');
+        `${esc(e.venue)}: ${hm(e.from)}–${hm(e.to)} Uhr viel Verkehr um ${esc(e.area)}.`, 'ev');
     }
     const st = [S.tr?.t, S.rd?.t].filter(Boolean);
     el.querySelector('.j-rows').innerHTML = h;

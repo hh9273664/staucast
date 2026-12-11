@@ -294,7 +294,8 @@ function draw(){
   $('scale').innerHTML=diff?`<span>bei Regen schneller</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>langsamer</span>`:`<span>+5 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`;
  }
  // Kennzahlen
- const share=ix=>{const n=sum(D.netsize,ix);return n?sum(D.jamsum,ix)/n*100:null};
+ // Stau-Anteil wie auf der Live-Karte (Mittel je Abfrage); ältere Daten ohne diese Zählung: alte Rechnung
+ const share=ix=>{const jn=D.jamshare_n?ix.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare_n[i]:0),0):0;if(jn)return ix.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100;const n=sum(D.netsize,ix);return n?sum(D.jamsum,ix)/n*100:null};
  const loss=ix=>{const s=ix.reduce((a,i)=>a+D.bus[i][0],0),n=ix.reduce((a,i)=>a+D.bus[i][1],0);return n?s/n:null};
  $('kpis').innerHTML=[
   [`${fmt(share(diff?I:I),1)} %`,'des Straßennetzes dicht oder gestaut'],
@@ -525,7 +526,9 @@ function renderFacts(){
  if(D){const all=D.cells.map((_,i)=>i);
   let n=0,x=0;for(const l of D.lines||[]){n+=sum(l.n,all);x+=sum(l.x,all)}
   const p=100-x/n*100;v.bus=n?[fmt(p)+' %','pünktlich',p>=85?'g':p>=70?'y':'r','Anteil der Abfahrten, die pünktlich waren (unter 3 min zu spät)']:null;
-  const ns=sum(D.netsize,all),j=ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','im Stau',j<=15?'g':j<=30?'y':'r','Anteil der Straßen mit dichtem oder gestautem Verkehr']:null;
+  // wie die Live-Karte: Anteil dicht bis gestaut je Abfrage, gemittelt (die Stadt liefert manche Abschnitte doppelt)
+  const jn=D.jamshare_n?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare_n[i]:0),0):0;
+  const ns=jn||sum(D.netsize,all),j=jn?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100:ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','im Stau',j<=15?'g':j<=30?'y':'r','Anteil der Straßen mit dichtem oder gestautem Verkehr']:null;
   const b=D.bike;if(b){const H=[...Array(12)].map((_,i)=>i+7),avg=k=>H.reduce((s,h)=>s+(b[k][h]||0),0)/H.length;const w=(1-avg('werktag_nass')/avg('werktag_trocken'))*100;v['rad-regen']=[fmt(w)+' %','weniger Radler',w<=15?'g':w<=40?'y':'r','So viel weniger Radfahrer sind bei Regen unterwegs (werktags 7–19 Uhr)']}}
  if(U){const last=Math.max(...U.map(r=>r[2])),a=U.filter(r=>r[2]===last).length,b=U.filter(r=>r[2]===last-1).length;v.unfaelle=[fmt(a),'in '+last,!b?'r':a<b?'g':a<=b*1.05?'y':'r',`Rad-Unfälle mit Verletzten ${last}`+(b?`, Vorjahr ${fmt(b)}`:'')]}
  $('facts').innerHTML=CARDS.map(([id,k])=>{const f=v[id]||['…',''];return`<button data-q="${id}" aria-pressed="${curQ===id}"${f[3]?` title="${f[3]}"`:''}><span class="f-k"><span class="f-i" aria-hidden="true">${ICON[id]}</span>${k}</span><b>${f[2]?`<i class="amp ${f[2]}" aria-hidden="true"></i>`:''}${f[0]}</b><span class="f-s">${f[1]}</span></button>`}).join('');
