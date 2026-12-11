@@ -98,7 +98,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <div id="wxBox"></div>
  <div id="res"></div>
  <p class="warn nur-experte" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
- <details class="src"><summary>Was ist Staucast?</summary><p>Gib Start und Ziel in Hamburg ein und vergleiche Bahn und Bus, Fahrrad und Auto. Staucast rechnet mit der Wettervorhersage und mit Verspätungen und Staus, die wir selbst in Hamburg gemessen haben – so siehst du, ob sich bei Regen oder Schnee ein anderes Verkehrsmittel lohnt.</p><p>Mehr: <a href="./">Live-Karte mit allen Bussen und Bahnen</a> und <a href="heatmap.html">Heatmap der Verspätungen und Staus</a>.</p></details>
+ <details class="src"><summary>Was ist Staucast?</summary><p>Gib Start und Ziel ein, in Hamburg oder irgendwo in Deutschland, und vergleiche Bahn und Bus, Fahrrad und Auto. Staucast rechnet mit der Wettervorhersage und mit Verspätungen und Staus, die wir selbst in Hamburg gemessen haben – so siehst du, ob sich bei Regen oder Schnee ein anderes Verkehrsmittel lohnt.</p><p>Mehr: <a href="./">Live-Karte mit allen Bussen und Bahnen</a> und <a href="heatmap.html">Heatmap der Verspätungen und Staus</a>.</p></details>
  <details class="src"><summary>Quellen und Lizenzen</summary><ul>
   <li>Bus, Bahn, Rad- und Auto-Route, Ortssuche: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li>
   <li>Wetter: <a href="https://www.dwd.de/DE/service/rechtliche_hinweise/rechtliche_hinweise_node.html" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a></li>
@@ -166,7 +166,9 @@ $('saveName').addEventListener('keydown',e=>{if(e.key==='Enter'){doSave();e.prev
 $('swap').onclick=()=>{const a=P.A,b=P.B,ta=$('qA').value,tb=$('qB').value;P.A=b;P.B=a;$('qA').value=tb;$('qB').value=ta;drawPins();canGo();starState();if(P.A&&P.B&&lastRun)run()};
 
 const HH=x=>x.lat>53.25&&x.lat<53.9&&x.lon>9.6&&x.lon<10.45;
-async function geocode(q){const d=await (await fetch(`${TR}/geocode?text=${encodeURIComponent(q)}&language=de`)).json();return d.filter(HH)}
+// ganz Deutschland (der eigene Server kennt alle Fahrpläne und Straßen); bei gleichen Namen Hamburg zuerst
+const DE=x=>x.lat>47.2&&x.lat<55.1&&x.lon>5.8&&x.lon<15.1;
+async function geocode(q){const c=map.getCenter(),d=await (await fetch(`${TR}/geocode?text=${encodeURIComponent(q)}&language=de&place=${c.lat.toFixed(3)},${c.lng.toFixed(3)}`)).json();return d.filter(DE)}
 function drawPins(){pinLayer.clearLayers();for(const[k,col]of[['A','#2ea836'],['B','#e4002b']])if(P[k])L.marker([P[k].lat,P[k].lon],{draggable:true,icon:L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);width:28px;height:28px;border-radius:50% 50% 50% 0;rotate:-45deg;background:${col};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"><span style="display:block;rotate:45deg;color:#fff;font:700 13px/24px Archivo;text-align:center">${k}</span></div>`,iconSize:[0,0]}),title:k==='A'?'Start':'Ziel'})
  .on('dragend',e=>{const ll=e.target.getLatLng();setPt(k,ll.lat,ll.lng,`Punkt ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}`)}).addTo(pinLayer)}
 map.on('click',e=>{const k=!P.A?'A':!P.B?'B':'B';setPt(k,e.latlng.lat,e.latlng.lng,`Punkt ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`)});
@@ -267,8 +269,16 @@ const COND={dry:'trocken',fog:'Nebel',rain:'Regen',sleet:'Schneeregen',snow:'Sch
 // ---------- Autoroute (Transitous). Liegt Start oder Ziel mitten in einem Bahnhof oder einer Fußgängerzone,
 // findet der Dienst keine Straße; dann Start bzw. Ziel um gut 100 m verschieben und nochmal fragen.
 async function carRoute(A,B,iso){
- const q=(a,b)=>fetch(`${TR}/plan?fromPlace=${a[0]},${a[1]}&toPlace=${b[0]},${b[1]}&time=${iso}&directModes=CAR&transitModes=&maxDirectTime=10800`).then(r=>r.json());
+ // Höchstzeit nach Entfernung (Luftlinie mit 30 km/h + 30 min): sonst sucht der Server bei einem Fehlschlag ganz Deutschland ab
+ const q=(a,b)=>fetch(`${TR}/plan?fromPlace=${a[0]},${a[1]}&toPlace=${b[0]},${b[1]}&time=${iso}&directModes=CAR&transitModes=&maxDirectTime=${Math.min(21600,Math.round(distM(a,b)/1000*120+1800))}`).then(r=>r.json());
  const a=[A.lat,A.lon],b=[B.lat,B.lon],N=[[.0012,0],[0,.002],[-.0012,0],[0,-.002]],mv=(p,d)=>[p[0]+d[0],p[1]+d[1]];
+ const km=distM(a,b)/1000;
+ // weite Fahrten: der Server rechnet Auto nur bis etwa 5 Stunden am Stück, dann zwei Hälften über einen Punkt auf halbem Weg
+ if(km>350){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const half=async(x,y)=>{for(const[u,v]of[[x,y],...N.map(d=>[mv(x,d),y]),...N.map(d=>[x,mv(y,d)])]){const d=await q(u,v);if(d.direct?.length)return d.direct[0]}return null};
+  for(const s of[[0,0],[.03,0],[0,.05],[-.03,0],[0,-.05]]){const mm=mv(m,s),[h1,h2]=await Promise.all([half(a,mm),half(mm,b)]);
+   if(h1&&h2)return{direct:[{duration:h1.duration+h2.duration,legs:[...h1.legs,...h2.legs]}]}}
+  return{direct:[]}}
  for(const[x,y]of[[a,b],...N.map(d=>[mv(a,d),b]),...N.map(d=>[a,mv(b,d)]),...N.map(d=>[mv(a,d),mv(b,d)])]){const d=await q(x,y);if(d.direct?.length)return d}
  return{direct:[]}}
 
@@ -276,15 +286,16 @@ async function carRoute(A,B,iso){
 let lastRun=null,results=[],evHits=[];
 $('go').onclick=()=>run();
 async function run(){
- for(const k of['A','B'])if(!P[k]){const q=$('q'+k).value.trim();if(q.length<3)return;try{const x=(await geocode(q))[0];if(!x){$('res').innerHTML=`<p class="note bad">„${esc(q)}“ nicht in Hamburg gefunden.</p>`;return}setPt(k,x.lat,x.lon,x.name)}catch(e){return}}
+ for(const k of['A','B'])if(!P[k]){const q=$('q'+k).value.trim();if(q.length<3)return;try{const x=(await geocode(q))[0];if(!x){$('res').innerHTML=`<p class="note bad">„${esc(q)}“ nicht gefunden.</p>`;return}setPt(k,x.lat,x.lon,x.name)}catch(e){return}}
  if(!P.A||!P.B)return;lastRun=Date.now();
  const t=new Date($('when').value),go=$('go');go.disabled=true;go.textContent='Suche Routen …';$('res').innerHTML='';routeLayer.clearLayers();
  await dataP;
  const from=`${P.A.lat},${P.A.lon}`,to=`${P.B.lat},${P.B.lon}`,iso=t.toISOString();
+ const weit=distM([P.A.lat,P.A.lon],[P.B.lat,P.B.lon])>60e3; // Fahrrad erst ab hier weglassen
  const [fc,pt,bike,car]=await Promise.allSettled([
   forecast(P.A.lat,P.A.lon,t),
   ptPlan(from,to,t),
-  fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${iso}&directModes=BIKE&transitModes=&maxDirectTime=10800`).then(r=>r.json()),
+  weit?Promise.resolve({direct:[]}):fetch(`${TR}/plan?fromPlace=${from}&toPlace=${to}&time=${iso}&directModes=BIKE&transitModes=&maxDirectTime=10800`).then(r=>r.json()),
   carRoute(P.A,P.B,iso)]);
  go.disabled=false;go.textContent='Routen vergleichen';
  // Wetter
@@ -300,7 +311,7 @@ async function run(){
   for(const it of pt.value.itineraries||[]){const sig=it.legs.filter(l=>l.mode!=='WALK').map(l=>l.routeShortName||l.mode).join('>');const prev=results.find(r=>r.kind==='pt'&&r.sig===sig);if(prev){prev.more.push(new Date(it.startTime));continue}
    const legs=it.legs;let extra=0,notes=[],risk=null,riskS=null,measured=false;const delays=[];
    const rwHits=[];
-   for(const[i,l]of legs.entries()){const isBus=l.mode==='BUS';if(!isBus&&!RAILM[l.mode])continue;
+   for(const[i,l]of legs.entries()){const isBus=l.mode==='BUS';if(!isBus&&!RAILM[l.mode])continue;if(!HH(l.from)||!HH(l.to))continue; // Messungen gibt es nur für Hamburg
     // Ersatz, solange zu wenig Messungen: Schnee wie Regen, Hitze wie trocken
     const use=noWx?(wx==='schnee'?'nass':'trocken'):wx,s=lineStat(l.routeShortName,tb,dt,use==='trocken'?'nass':use),A=allBus(tb,dt,use==='trocken'?'nass':use,!isBus),wet=use!=='trocken';
     const nm=(isBus?'Bus ':'')+esc(l.routeShortName||'');
@@ -329,16 +340,18 @@ async function run(){
   let j=D?jamAlong(pts,cellsFor(wx,tb,dt)):null,jo=D?jamAlong(pts,cellsFor(dryWx?'nass':'trocken',tb,dt)):null,anyWx=false;
   if(D&&(!j||j.cover<.05)){j=jamAlong(pts,cellsFor(null,tb,dt))||jamAlong(pts,cellsFor(null,tb,null));jo=null;anyWx=!!j}
   results.push({kind:'car',title:'Auto',min:base,exp:base*(j?.factor||1)+5,base,km:r.distance/1000,pts,j,jo,anyWx})}
- if(!results.length){$('res').innerHTML='<p class="note bad">Keine Route gefunden. Liegen Start und Ziel in Hamburg?</p>';return}
+ if(!results.length){$('res').innerHTML='<p class="note bad">Keine Route gefunden. Stimmen Start und Ziel?</p>';return}
  for(const r of results)if(r.crash)r.crash=await r.crash;
  // Großveranstaltungen: zeitlich in den nächsten 2 h nach Abfahrt und räumlich bis 2,5 km neben einer der Routen
  try{const ev=await HHEvents.list(),t0=t.getTime(),t1=t0+2*3600e3,all=results.flatMap(r=>r.pts).concat([[P.A.lat,P.A.lon],[P.B.lat,P.B.lon]]);
   evHits=ev.filter(e=>e.from<=t1&&e.to>=t0&&all.some(p=>Math.abs(p[0]-e.ll[0])<.03&&Math.abs(p[1]-e.ll[1])<.045&&distM(p,e.ll)<2500));
   if(evHits.length)$('wxBox').insertAdjacentHTML('beforeend',evHits.map(e=>`<div class="evw">${HHEvents.text(e)}</div>`).join(''))}catch(e){evHits=[]}
- const miss=[];if(!results.some(r=>r.kind==='pt'))miss.push('Bus und Bahn');if(!results.some(r=>r.kind==='bike'))miss.push('Fahrrad');if(!results.some(r=>r.kind==='car'))miss.push('Auto');
+ const miss=[];if(!results.some(r=>r.kind==='pt'))miss.push('Bus und Bahn');if(!weit&&!results.some(r=>r.kind==='bike'))miss.push('Fahrrad');if(!results.some(r=>r.kind==='car'))miss.push('Auto');
  render(wx,miss);
 }
 const COL={pt:'#2f7fd8',bike:'#2ea836',car:'#f39200'};
+// ab 90 Minuten in Stunden: 366 → „6 h 6 min“
+const dauer=m=>{m=Math.round(m);return m<90?`${m} min`:`${Math.floor(m/60)} h${m%60?` ${m%60} min`:''}`};
 const sumLine=a=>{a=a.filter(Boolean);return a.length?`<div class="sum">${a.map(([c,t])=>`<span${c?` class="${c}"`:''}>${t}</span>`).join('')}</div>`:''};
 const more=a=>{a=a.filter(Boolean);return a.length?`<details class="x-auf" onclick="event.stopPropagation()"><summary>Details</summary>${a.map(n=>`<p class="note">${n}</p>`).join('')}</details>`:''};
 function render(wx,miss=[]){const W=WXN[wx],wet=wx!=='trocken';
@@ -347,17 +360,17 @@ function render(wx,miss=[]){const W=WXN[wx],wet=wx!=='trocken';
   if(r.kind==='pt'){body=`<div class="legs">${r.legs.filter(l=>l.mode!=='WALK').map(l=>{const c=VEH.CAT[CATOF(l.mode,l.routeShortName)]||VEH.CAT.O,col=l.routeColor&&c.shape!=='bus'?'#'+l.routeColor:c.col;return VEH.badge(l.routeShortName||l.mode,CATOF(l.mode,l.routeShortName),col)}).join('→')}
    <span>${r.dep.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} – ${r.arr.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span></div>`+(r.more.length?`<p class="note mute">Auch ab ${r.more.map(d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})).join(', ')}</p>`:'')+
    sumLine([r.riskS&&['bad','⚠ '+r.riskS],r.delays.length?[r.delays.some(d=>d.exp>=3)?'bad':'',r.delays.length===1&&r.delays[0].exp<1?'pünktlich':'typisch '+r.delays.map(d=>`${d.nm} ${d.exp>=0?'+':''}${fmt(d.exp,1)}`).join(', ')+' min']:['mute','Zeit laut Fahrplan'],r.rwHits.length&&['',`🚧 ${r.rwHits.length===1?'1 Baustelle':r.rwHits.length+' Baustellen'}`]])+
-   more([...r.notes,r.risk&&`<span class="bad">⚠ ${r.risk}</span>`,r.noData&&'Für diese Linien gibt es noch zu wenig Messungen der Verspätung. Die Zeit ist laut Fahrplan.'])}
+   more([...r.notes,r.risk&&`<span class="bad">⚠ ${r.risk}</span>`,r.noData&&'Für diese Linien gibt es keine eigenen Messungen der Verspätung (wir messen nur in Hamburg). Die Zeit ist laut Fahrplan, mit Echtzeit, wo vorhanden.'])}
   if(r.kind==='bike'){const c=r.crash,sev=c?c.hit.filter(x=>x[6]<=2).length:0,wetN=c?c.hit.filter(x=>x[7]>=1).length:0,iceN=c?c.hit.filter(x=>x[7]===2).length:0;
    body=`<div class="legs"><span>${fmt(r.km,1)} km</span></div>`+
    sumLine([{nass:['','🌧 nass und rutschiger'],schnee:['bad','❄ glatt, gefährlich'],hitze:['','🔥 Wasser mitnehmen']}[wx],c&&(c.hit.length?[sev?'bad':'',`${c.hit.length} Rad-Unfälle auf der Strecke`]:['mute','keine Rad-Unfälle bekannt'])])+
    more([{nass:'Bei Regen wirst du nass, und die Straße ist rutschiger.',schnee:`Bei Schnee und Glätte ist Radfahren gefährlich: Radwege werden oft spät geräumt, Bremswege sind viel länger.${iceN?` Auf dieser Strecke gab es schon ${iceN===1?'einen Rad-Unfall':iceN+' Rad-Unfälle'} auf glatter Straße.`:''}`,hitze:'Bei Hitze lieber früh oder abends fahren.'}[wx],
     c&&c.hit.length&&`${c.hit.length} Rad-Unfälle mit Verletzten in 30 m Abstand zur Strecke (${c.from}–${c.to}), davon ${wetN} bei nasser oder glatter Straße${sev?`, ${sev} mit Schwerverletzten oder Verstorbenen`:''}. Rote Punkte auf der Karte.`])}
-  if(r.kind==='car'){const j=r.j,jo=r.jo,ok=j&&j.cover>.05;body=`<div class="legs"><span>${fmt(r.km,1)} km · ohne Verkehr ${fmt(r.base)} min · +5 min Parken</span></div>`+
+  if(r.kind==='car'){const j=r.j,jo=r.jo,ok=j&&j.cover>.05;body=`<div class="legs"><span>${fmt(r.km,1)} km · ohne Verkehr ${dauer(r.base)} · +5 min Parken</span></div>`+
    sumLine([ok?[j.jamShare>=.3?'bad':'',`Stau auf ${fmt(j.jamShare*100)} % der Strecke`]:['mute','kaum Stau-Daten'],jo&&ok&&['mute',`${wet?'trocken':'bei Regen'} ${fmt(jo.jamShare*100)} %`]])+
    more([ok&&(`Auf ${fmt(j.jamShare*100)} % der Strecke ist ${r.anyWx?'':W.bei+' '}zu dieser Zeit meist dichter Verkehr oder Stau`+(r.anyWx?` (bei jedem Wetter; ${W.bei} gibt es hier noch keine Stau-Messungen${wx==='schnee'?', rechne bei Schnee mit deutlich mehr Zeit':''})`:'')+'.'),
     !ok&&'Noch zu wenig Stau-Daten für diese Strecke und Zeit.','Grobe Schätzung: Autos werden in Hamburg nicht offen gemessen, die Zeit ist aus der Stau-Lage hochgerechnet.'])}
-  const t=r.kind==='car'?`${fmt(r.exp)} min`:`${fmt(r.exp)} min`;
+  const t=dauer(r.exp);
   return`<div class="card" data-i="${i}" tabindex="0" aria-current="${i===0}" style="--c:${COL[r.kind]}"><div class="top"><h3><span style="color:${COL[r.kind]}">●</span> ${r.title}</h3>${best?'<span class="best">am schnellsten</span>':''}<span class="t">${r.kind==='car'?'≈ ':''}${t}</span></div>${body}</div>`}).join('');
  if(ptRef)$('res').insertAdjacentHTML('afterbegin',`<p class="note mute">🗓️ Für Bus und U-Bahn gibt es so weit im Voraus noch keinen Fahrplan. Gezeigt wird der Fahrplan vom selben Wochentag zur selben Uhrzeit (${ptRef.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}); er ändert sich meist nicht.</p>`);
  if(miss.length)$('res').insertAdjacentHTML('beforeend',`<p class="note mute">${miss.join(', ')}: gerade keine Antwort vom Routen-Dienst. <button type="button" class="swap" style="float:none" id="retry">Nochmal versuchen</button></p>`);
