@@ -1,6 +1,7 @@
 // Heatmap für die 40 großen Städte außerhalb Hamburgs (Stadtwahl oben oder Karte verschoben).
 // Bus und Bahn: eigene Messung auf motis.staucast.de (alle 5 Minuten, je Abschnitt zwischen zwei Halten).
 // Rad-Unfälle: Unfallatlas der Statistischen Ämter (data/unfall-staedte/<stadt>.json).
+// Autobahn: wo es im Umkreis wie oft staut (eigene Aufzeichnung alle 5 Minuten) und aktuelle Baustellen, beides Autobahn GmbH.
 // Hamburg behält seine ausführliche Heatmap (heatmap.html), hier wird nur umgeschaltet.
 (() => {
   const map = window.staucastKarte; if (!map) return;
@@ -15,6 +16,7 @@
   const dist = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 111 * Math.cos(a[0] * Math.PI / 180));
   const inHH = c => c && c[0] > 53.39 && c[0] < 53.74 && c[1] > 9.73 && c[1] < 10.33;
 
+  L.Popup.prototype.options.maxWidth = 260;  // schmaler, damit es neben dem Kasten links Platz hat
   map.createPane('stadt'); map.getPane('stadt').style.zIndex = 450;
   const rend = L.canvas({ pane: 'stadt', padding: .3 });
   const layer = L.layerGroup().addTo(map);
@@ -29,7 +31,8 @@
 
   // Vorschau auf dem eigenen Rechner: Testdaten aus data/hm-test/
   const HM = location.hostname === 'localhost' ? 'data/hm-test/' : 'https://motis.staucast.de/daten/heatmap/';
-  const S = { slug: null, name: null, view: 'bus', bus: {}, unf: {} };
+  const AB = location.hostname === 'localhost' ? 'data/hm-test/autobahn-stadt/' : 'https://motis.staucast.de/daten/autobahn-stadt/';
+  const S = { slug: null, name: null, view: 'bus', bus: {}, unf: {}, ab: {} };
 
   function lies() { try { return JSON.parse(localStorage.getItem('staucast.gebiet')) } catch (e) { return null } }
   function stadtZu(a) {
@@ -67,11 +70,11 @@
   function stadt(st) {
     document.body.classList.add('fremd');
     $('hhTeil').hidden = true; $('stadtTeil').hidden = false; $('hmName').textContent = st.name;
-    document.title = `Wo ${st.name} Zeit verliert: Bus- und Unfall-Heatmap | Staucast`;
+    document.title = `Wo ${st.name} Zeit verliert: Bus-, Stau- und Unfall-Heatmap | Staucast`;
     if (S.slug === st.slug) return;
     S.slug = st.slug; S.name = st.name;
-    $('stadtTeil').innerHTML = `<p class="sub">Busse, Bahnen und Rad-Unfälle in ${esc(st.name)}</p>
-      <div class="seg" id="stView" style="margin:10px 0"><button data-v="bus">🚌 Bus und Bahn</button><button data-v="unf">🚲 Rad-Unfälle</button></div>
+    $('stadtTeil').innerHTML = `<p class="sub">Busse, Bahnen, Rad-Unfälle und Autobahn-Staus in ${esc(st.name)}</p>
+      <div class="seg" id="stView" style="margin:10px 0;display:grid;grid-template-columns:repeat(3,1fr);font-size:14px"><button data-v="bus">🚌 Bus, Bahn</button><button data-v="unf">🚲 Rad-Unfälle</button><button data-v="ab">🛣️ Autobahn</button></div>
       <div id="stInhalt"><div class="find">Lade …</div></div>`;
     $('stView').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; male() };
     male();
@@ -85,6 +88,7 @@
     $('stView').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.view)));
     layer.clearLayers();
     if (S.view === 'bus') { const d = await hole(S.bus, HM + slug + '.json'); if (slug === S.slug && S.view === 'bus') bus(d) }
+    else if (S.view === 'ab') { const d = await hole(S.ab, AB + slug + '.json'); if (slug === S.slug && S.view === 'ab') autobahn(d) }
     else { const d = await hole(S.unf, `data/unfall-staedte/${slug}.json`); if (slug === S.slug && S.view === 'unf') unf(d) }
   }
 
@@ -157,6 +161,62 @@
     top.forEach(async (c, i) => { const s = await strasse(c.la / c.n, c.lo / c.n); const sp = $('stTop')?.querySelector(`li[data-i="${i}"] .wo`); if (s && sp && slug === S.slug) sp.textContent = s });
   }
   map.on('zoomend', () => { if (S.slug && S.view === 'unf') male() });
+  // Fenster nicht unter dem Kasten links verstecken: Karte so weit schieben, dass es frei liegt
+  map.on('popupopen', e => setTimeout(() => {
+    const el = e.popup.getElement(), p = document.querySelector('.panel'); if (!el || !p || innerWidth < 700) return;
+    const r = el.getBoundingClientRect(), q = p.getBoundingClientRect(), dx = r.left < q.right + 12 ? r.left - q.right - 16 : r.right > innerWidth - 12 ? r.right - innerWidth + 16 : 0, dy = r.top < 12 ? r.top - 16 : 0;
+    if (dx || dy) map.panBy([dx, dy]);
+  }, 300));
+
+  // ---- Autobahn: Stau-Schwerpunkte (eigene Aufzeichnung) und Baustellen
+  const dauer = m => m < 60 ? fmt(m) + ' min' : m < 600 ? fmt(m / 60, 1) + ' Std.' : fmt(m / 60) + ' Std.';
+  const spitze = h => { const i = h.indexOf(Math.max(...h)); return Math.max(...h) ? `${i}–${i + 1} Uhr` : null };
+  const BAU = { voll: ['#111', 6, '4 6'], lang: ['#c58b00', 5, '10 6'], kurz: ['#8b93a0', 4, '2 6'] };
+  // Wetter: wie viel Prozent der Zeit mit diesem Wetter staut es (Abschnitt) bzw. Stau-Minuten je Stunde (ganzer Umkreis)
+  const WX_MIN = 72;  // ab 6 Stunden mit diesem Wetter vergleichen
+  let ABD = null;
+  function wxAnteil(s) {
+    const d = ABD, L = d?.wx_laeufe || [], N = d?.wx_namen || [];
+    const t = N.map((k, i) => ({ k, p: L[i] >= WX_MIN ? (s.w?.[i] || 0) / L[i] : null })).filter(x => x.p != null);
+    return t.length > 1 ? '<br>Stau-Anteil der Zeit: ' + t.map(x => `${WXN[x.k] || x.k} <b>${fmt(x.p * 100, x.p < .1 ? 1 : 0)} %</b>`).join(' · ') : '';
+  }
+  function wxUmkreis(d, sp) {
+    const L = d.wx_laeufe || [], N = d.wx_namen || [], takt = d.takt || 5;
+    return N.map((k, i) => ({ k, n: L[i], m: L[i] ? sp.reduce((a, s) => a + (s.w?.[i] || 0), 0) * takt / (L[i] * takt / 60) : 0 }));
+  }
+  function autobahn(d) {
+    const el = $('stInhalt'); ABD = d;
+    if (!d) { el.innerHTML = `<div class="find">Für ${esc(S.name)} zeichnen wir die Autobahn-Staus ab jetzt alle 5 Minuten auf. Schau in ein paar Stunden wieder rein.</div>`; return }
+    const sp = d.schwerpunkte || [], bs = d.baustellen || [], takt = d.takt || 5, max = Math.max(1, ...sp.map(s => s.n));
+    const tage = Math.max(1, Math.round(d.laeufe * takt / 1440)), wenig = d.laeufe < 288 * 3;
+    for (const b of bs) {
+      const [c, w, da] = BAU[b.voll ? 'voll' : b.kurz ? 'kurz' : 'lang'];
+      L.polyline(b.g, { renderer: rend, color: '#fff', weight: w + 3, opacity: .35, interactive: false }).addTo(layer);
+      L.polyline(b.g, { renderer: rend, color: c, weight: w, dashArray: da, opacity: .95 })
+        .bindPopup(`<b>🚧 ${esc(b.road)} ${esc(b.titel)}</b><br>${esc(b.richtung)}<br>${b.voll ? '<b>Vollsperrung</b>' : b.kurz ? 'Tagesbaustelle' : 'Baustelle'}${b.km ? ` auf ${fmt(b.km, 1)} km` : ''}${b.tempo ? `, max. ${b.tempo} km/h` : ''}${b.bis ? `<br>bis ${esc(new Date(b.bis).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}<br><span style="opacity:.7">Autobahn GmbH des Bundes</span>`).addTo(layer);
+    }
+    for (const s of sp.slice().reverse()) {
+      L.polyline(s.g, { renderer: rend, color: '#fff', weight: 10, opacity: .35, interactive: false }).addTo(layer);
+      L.polyline(s.g, { renderer: rend, color: heat(s.n / max * .999), weight: 7, opacity: .95 })
+        .bindPopup(() => `<b>${esc(s.road)} ${esc(s.titel)}</b><br>${esc(s.richtung)}<br>Stau oder stockend: <b>${dauer(s.n * takt)}</b> seit ${esc(datum(d.seit))}${s.stau ? `, davon ${dauer(s.stau * takt)} Stau` : ''}${spitze(s.h) ? `<br>am häufigsten ${spitze(s.h)}` : ''}${s.v ? `<br>im Schnitt <b>+${fmt(s.v)} min</b> Reisezeitverlust` : ''}${wxAnteil(s)}`).addTo(layer);
+    }
+    const top = sp.slice(0, 6), b0 = top[0], voll = bs.filter(b => b.voll).length;
+    const wu = wxUmkreis(d, sp), gut = wu.filter(w => w.n >= WX_MIN), tr = gut.find(w => w.k === 'trocken'), sch = gut.filter(w => w.k !== 'trocken' && w.k !== 'hitze').sort((a, b) => b.m - a.m)[0];
+    const fak = tr && sch && tr.m > 0 ? sch.m / tr.m : null;
+    const wxHtml = gut.length > 1
+      ? (fak && fak >= 1.15 ? `<div class="find" style="border-color:#4ea3ff">Bei ${sch.k === 'schnee' ? 'Schnee und Glätte' : 'Regen'} staut es rund um ${esc(S.name)} <b>${fmt(fak, 1)}-mal so viel</b> wie bei trockenem Wetter.</div>` : '')
+        + `<p class="lab">Stau-Minuten je Stunde im Umkreis, je nach Wetter</p><div class="wxz">${gut.map(w => `<div><b>${fmt(w.m)} min</b>${WXN[w.k] || esc(w.k)}</div>`).join('')}</div>`
+      : `<p class="lab">Wetter</p><p style="font-size:13px;margin:2px 0 8px">Jeder Lauf merkt sich das Wetter in ${esc(S.name)}${d.wx_jetzt ? ` (gerade ${WXN[d.wx_jetzt] || esc(d.wx_jetzt)})` : ''}. Den Vergleich, wie viel mehr es bei Regen oder Schnee staut, zeigen wir, sobald für jedes Wetter mindestens 6 Stunden aufgezeichnet sind.</p>`;
+    el.innerHTML = (b0 ? `<div class="find">Am häufigsten staut es rund um ${esc(S.name)} auf der <b>${esc(b0.road)} zwischen ${esc(b0.titel.replace(' - ', ' und '))}</b> (${esc(b0.richtung)}): ${dauer(b0.n * takt)} Stau oder stockender Verkehr ${wenig ? 'seit ' + esc(datum(d.seit)) : `in ${tage} Tagen`}${spitze(b0.h) ? `, am häufigsten ${spitze(b0.h)}` : ''}.</div>`
+      : `<div class="find">Seit ${esc(datum(d.seit))} gab es auf den Autobahnen im Umkreis von ${d.umkreis} km um ${esc(S.name)} keinen Stau. Wir zeichnen weiter alle 5 Minuten auf.</div>`)
+      + wxHtml + `<div class="scale"><span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>${dauer(max * takt)} Stau</span></div>
+      <p class="lab">🚧 ${fmt(d.baustellen_n || bs.length)} Baustellen im Umkreis${voll ? `, ${voll} mit Vollsperrung` : ''}</p>
+      <p style="font-size:13px;margin:2px 0 8px;line-height:1.7"><span style="display:inline-block;width:22px;border-top:4px dashed #c58b00;vertical-align:middle"></span> Baustelle &nbsp; <span style="display:inline-block;width:22px;border-top:4px dotted #8b93a0;vertical-align:middle"></span> Tagesbaustelle &nbsp; <span style="display:inline-block;width:22px;border-top:4px dashed #ddd;vertical-align:middle"></span> Vollsperrung</p>`
+      + (top.length ? `<p class="lab">Häufigste Staus</p><ol class="top kurz" id="stTop">${top.map((s, i) => `<li data-i="${i}"><span>${esc(s.road)} ${esc(s.titel)}<br><span class="ln">${esc(s.richtung)}${s.v ? ` · im Schnitt +${fmt(s.v)} min` : ''}${spitze(s.h) ? ` · meist ${spitze(s.h)}` : ''}</span></span><span class="v">${dauer(s.n * takt)}</span></li>`).join('')}</ol>` : '')
+      + `<p class="warn">${wenig ? `<b>Noch wenige Messungen:</b> wir zeichnen seit ${esc(datum(d.seit))} auf, die Schwerpunkte werden mit jedem Tag genauer. ` : `Aufgezeichnet seit ${esc(datum(d.seit))}. `}Alle 5 Minuten speichert Staucast, auf welchen Autobahn-Abschnitten im Umkreis von ${d.umkreis} km Stau oder stockender Verkehr gemeldet ist, und das Wetter in der Stadt dazu. Baustellen: aktueller Stand. Quelle: Autobahn GmbH des Bundes (verkehr.autobahn.de), Wetter: DWD über Bright Sky.</p>`;
+    $('stTop') && ($('stTop').onclick = e => { const li = e.target.closest('li[data-i]'); if (li) map.fitBounds(L.latLngBounds(top[+li.dataset.i].g), { maxZoom: 14, padding: [40, 40] }) });
+    if (sp.length || bs.length) map.fitBounds(L.latLngBounds([...sp, ...bs].flatMap(x => [x.g[0], x.g[x.g.length - 1]])).pad(.05), { maxZoom: 11 });
+  }
 
   // ---- Stadtwahl: Karte zum Ort, beim Verschieben übernimmt die Heatmap den neuen Ort
   const hin = a => { if (!a) return; if (a.m === 'hh') map.setView([53.56, 10.0], 12); else if (a.m === 'de') map.fitBounds([[47.3, 5.9], [55.0, 15.0]]); else if (a.c) map.setView(a.c, 12) };
