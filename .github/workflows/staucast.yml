@@ -65,6 +65,8 @@ jobs:
       - name: Unfallatlas prüfen (einmal im Monat, neues Jahr erscheint meist im Sommer)
         id: unfall
         run: |
+          # Rad-Unfälle der 40 Städte fehlen noch: einmal alles laden
+          if [ ! -d data/unfall-staedte ]; then echo "neu=true" >> "$GITHUB_OUTPUT"; echo "Städte-Unfälle fehlen"; fi
           if [ "${{ github.event_name }}" != "schedule" ] || { [ "$(date -u +%d)" = 01 ] && [ "$(date -u +%H)" = 04 ] && [ ! -f data/.unfall-$(date -u +%Y%m) ]; }; then
             python - <<'PY' && echo "neu=true" >> "$GITHUB_OUTPUT" || echo "kein neues Jahr"
           import json, sys, urllib.request
@@ -136,6 +138,7 @@ jobs:
           [ -f CNAME ] && cp CNAME _site/ || true
           cp data/heatmap.json _site/data/
           [ -f data/unfaelle.json ] && cp data/unfaelle.json _site/data/ || true
+          [ -d data/unfall-staedte ] && cp -r data/unfall-staedte _site/data/ || true
           [ -f data/jetzt.json ] && cp data/jetzt.json _site/data/ || true
           [ -f data/bahn.json ] && cp data/bahn.json _site/data/ || true
           # Stadtseiten (/stadt/<name>/) aus der Bahn-Auswertung, dazu Einträge in der Sitemap

@@ -215,6 +215,20 @@ window.HHJetzt = function (el, o) {
       let d = `Anteil der Straßen mit dichtem Verkehr oder Stau, davon ${pc1(rd.heavy)} zäh oder gestaut.` + (us ? ` Sonst um diese Zeit ${pc(us)}${ratio > 1.15 ? ', also mehr' : ratio < .87 ? ', also weniger' : ''}.` : '');
       h += row('rd', '🚗', 'Straße', value, tone, d, 'traffic');
     }
+    // Autobahn: Staus und Sperrungen in der Nähe (Autobahn GmbH, über den eigenen Server)
+    const AB = window.staucastAutobahn;
+    if (AB && AB.meldungen) {
+      const um = A.m === 'de' ? null : mitte(), weit = Math.max(25, A.r * 2);
+      const nah = AB.meldungen.filter(m => m.art !== 'meldung' && (!um || m.g.some(p => abstand(um, p) < weit)));
+      const st = nah.filter(m => m.art === 'stau' || m.art === 'gesperrt'), maxV = Math.max(0, ...nah.map(m => m.verlust || 0));
+      const value = !nah.length ? 'frei' : st.length ? `${st.length} ${st.length === 1 ? 'Stau' : 'Staus'}` : `${nah.length}× stockend`;
+      const tone = !nah.length ? 'ok' : maxV >= 15 || st.length >= 3 ? 'bad' : 'mid';
+      const ART = { stau: 'Stau', stockend: 'stockend', gesperrt: 'gesperrt' };
+      let d = !nah.length ? (A.m === 'de' ? 'Gerade keine Staus auf den Autobahnen gemeldet.' : `Im Umkreis von ${weit} km gerade keine Staus gemeldet.`)
+        : nah.slice(0, 3).map(m => `<b>${esc(m.road)}</b> ${esc(m.titel)}${m.richtung ? ` (${esc(m.richtung)})` : ''}: ${ART[m.art]}${m.verlust ? `, <b>+${m.verlust} min</b>` : ''}`).join('<br>')
+          + (nah.length > 3 ? `<br>und ${nah.length - 3} weitere.` : '') + (A.m === 'de' ? '' : ` <span style="opacity:.7">Umkreis ${weit} km.</span>`);
+      h += row('ab', '🛣️', 'Autobahn', value, tone, d, 'autobahn');
+    }
     // Fußball heute
     for (const e of hhArt() ? S.ev || [] : []) {
       const live = now >= e.from && now <= e.to;
@@ -277,12 +291,14 @@ window.HHJetzt = function (el, o) {
     const a = h.dataset.act;
     if (a === 'late') o.onLate && o.onLate();
     else if (a === 'traffic') o.onTraffic && o.onTraffic();
+    else if (a === 'autobahn') o.onAutobahn && o.onAutobahn();
     else if (a === 'ev') { const ev = (S.ev || [])[0]; ev && o.onPlace && o.onPlace(ev.ll) }
   });
 
   const run = (key, fn) => fn().then(v => S[key] = v, e => S[key] = { err: e.message || true }).then(render);
   const visible = () => document.visibilityState !== 'hidden';
   hP.then(render);
+  window.addEventListener('staucast:autobahn', () => render());
   if (A.m === 'ich') ichHolen(); else run('tr', transit);
   run('rd', road); run('wx', weather); run('ev', events);
   if (A.m !== 'hh') setTimeout(() => o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name }), 0);

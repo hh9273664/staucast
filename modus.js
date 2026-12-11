@@ -50,7 +50,7 @@ html:not(.experte) ol.kurz>li:nth-child(n+4){display:none}
       b.addEventListener('click', () => setze(!an));
       // Oben, direkt unter Überschrift und Untertitel (Live-Karte: am Anfang des einklappbaren Teils).
       const body = p.querySelector('.body');
-      const subs = p.querySelectorAll(':scope > .sub');
+      const subs = p.querySelectorAll(':scope > .sub, :scope > #hhTeil > .sub');
       if (body) body.prepend(b);
       else if (subs.length) subs[subs.length - 1].after(b);
       else p.prepend(b);

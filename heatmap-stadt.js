@@ -1,0 +1,166 @@
+// Heatmap für die 40 großen Städte außerhalb Hamburgs (Stadtwahl oben oder Karte verschoben).
+// Bus und Bahn: eigene Messung auf motis.staucast.de (alle 5 Minuten, je Abschnitt zwischen zwei Halten).
+// Rad-Unfälle: Unfallatlas der Statistischen Ämter (data/unfall-staedte/<stadt>.json).
+// Hamburg behält seine ausführliche Heatmap (heatmap.html), hier wird nur umgeschaltet.
+(() => {
+  const map = window.staucastKarte; if (!map) return;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 0) => n == null || isNaN(n) ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d });
+  const HEAT = ['#ffd166', '#f8961e', '#f3722c', '#e4002b', '#9b1520'];
+  const heat = t => HEAT[Math.max(0, Math.min(HEAT.length - 1, Math.floor(t * HEAT.length)))];
+  const min = s => (s >= 0 ? '+' : '−') + fmt(Math.abs(s) / 60, 1) + ' min';
+  const datum = s => new Date(s).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+  const WXN = { trocken: '☀️ trocken', nass: '🌧️ Regen', schnee: '❄️ Schnee', hitze: '🔥 Hitze' };
+  const dist = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 111 * Math.cos(a[0] * Math.PI / 180));
+  const inHH = c => c && c[0] > 53.39 && c[0] < 53.74 && c[1] > 9.73 && c[1] < 10.33;
+
+  map.createPane('stadt'); map.getPane('stadt').style.zIndex = 450;
+  const rend = L.canvas({ pane: 'stadt', padding: .3 });
+  const layer = L.layerGroup().addTo(map);
+  const css = document.createElement('style');
+  css.textContent = `body.fremd .leaflet-overlay-pane,body.fremd .leaflet-marker-pane{visibility:hidden}
+    .hm-ort{border:1px solid rgba(255,255,255,.14);border-left:4px solid #e0a43a;border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:14px;line-height:1.45}
+    .hm-ort a,.hm-ort button.lk{color:inherit;font-weight:600;text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
+    #stadtTeil .wxz{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:8px 0}
+    #stadtTeil .wxz div{border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px 8px;font-size:13px}
+    #stadtTeil .wxz b{display:block;font-size:18px}`;
+  document.head.appendChild(css);
+
+  // Vorschau auf dem eigenen Rechner: Testdaten aus data/hm-test/
+  const HM = location.hostname === 'localhost' ? 'data/hm-test/' : 'https://motis.staucast.de/daten/heatmap/';
+  const S = { slug: null, name: null, view: 'bus', bus: {}, unf: {} };
+
+  function lies() { try { return JSON.parse(localStorage.getItem('staucast.gebiet')) } catch (e) { return null } }
+  function stadtZu(a) {
+    const ST = window.StaucastStadtwahl?.STAEDTE || [];
+    if (!a || a.m === 'hh' || a.m === 'ich' || a.m === 'de' || !a.c || inHH(a.c)) return null;
+    const n = ST.map(s => ({ s, d: dist(a.c, [s[2], s[3]]) })).sort((x, y) => x.d - y.d)[0];
+    return n ? { slug: n.s[1], name: n.s[0], ll: [n.s[2], n.s[3]], d: n.d, nah: n.d < 25 } : null;
+  }
+
+  // ---- Umschalten Hamburg / andere Stadt / Hinweis
+  function zeige(a) {
+    const box = $('hmOrt'), st = stadtZu(a);
+    if (!a || a.m === 'hh' || (a.c && inHH(a.c)) || (a.m === 'ich' && !a.c)) { hamburg(); box.hidden = true; return }
+    if (a.m === 'de') {
+      hamburg(true);
+      box.innerHTML = 'Die Heatmap gibt es für Hamburg und 39 weitere große Städte. Wähle oben eine Stadt oder schieb die Karte dorthin.';
+      box.hidden = false; return;
+    }
+    if (!st.nah) {
+      hamburg(true);
+      box.innerHTML = `Für ${esc(a.name || 'diesen Ort')} messen wir noch nicht. Am nächsten liegt <button type="button" class="lk" data-stadt="${esc(st.slug)}">${esc(st.name)}</button> (${fmt(st.d)} km).`;
+      box.hidden = false;
+      box.querySelector('[data-stadt]').onclick = () => { const s = (window.StaucastStadtwahl.STAEDTE || []).find(x => x[1] === st.slug); window.StaucastStadtwahl.setze({ m: 'ort', c: [s[2], s[3]], name: s[0] }) };
+      return;
+    }
+    box.hidden = true;
+    stadt(st);
+  }
+  function hamburg(leer) {
+    S.slug = null; layer.clearLayers();
+    document.body.classList.toggle('fremd', !!leer);
+    $('hhTeil').hidden = !!leer; $('stadtTeil').hidden = true; $('hmName').textContent = leer ? 'Deutschland' : 'Hamburg';
+    document.title = leer ? 'Wo Deutschland Zeit verliert: Heatmap | Staucast' : 'Wo Hamburg Zeit verliert: Stau- und Bus-Heatmap | Staucast';
+  }
+  function stadt(st) {
+    document.body.classList.add('fremd');
+    $('hhTeil').hidden = true; $('stadtTeil').hidden = false; $('hmName').textContent = st.name;
+    document.title = `Wo ${st.name} Zeit verliert: Bus- und Unfall-Heatmap | Staucast`;
+    if (S.slug === st.slug) return;
+    S.slug = st.slug; S.name = st.name;
+    $('stadtTeil').innerHTML = `<p class="sub">Busse, Bahnen und Rad-Unfälle in ${esc(st.name)}</p>
+      <div class="seg" id="stView" style="margin:10px 0"><button data-v="bus">🚌 Bus und Bahn</button><button data-v="unf">🚲 Rad-Unfälle</button></div>
+      <div id="stInhalt"><div class="find">Lade …</div></div>`;
+    $('stView').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; male() };
+    male();
+  }
+  async function hole(cache, url) {
+    if (!(S.slug in cache)) cache[S.slug] = fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    return cache[S.slug];
+  }
+  async function male() {
+    const slug = S.slug; if (!slug) return;
+    $('stView').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.view)));
+    layer.clearLayers();
+    if (S.view === 'bus') { const d = await hole(S.bus, HM + slug + '.json'); if (slug === S.slug && S.view === 'bus') bus(d) }
+    else { const d = await hole(S.unf, `data/unfall-staedte/${slug}.json`); if (slug === S.slug && S.view === 'unf') unf(d) }
+  }
+
+  // ---- Bus und Bahn
+  function bus(d) {
+    S._busDaten = d;
+    const el = $('stInhalt'), ab = d?.abschnitte || [], wenig = !d || d.laeufe < 288 || ab.length < 50;  // 288 Läufe = 1 Tag
+    if (!d || !ab.length) {
+      el.innerHTML = `<div class="find">Für ${esc(S.name)} messen wir ${d ? 'seit ' + esc(datum(d.seit)) : 'ab jetzt'} alle 5 Minuten, wo Busse und Bahnen Zeit verlieren. Die Karte füllt sich in den nächsten Tagen, den Vergleich trocken, Regen und Schnee gibt es nach einigen Wochen.</div>`;
+      return;
+    }
+    const top = ab.filter(x => x.m > 0).slice(0, 8), best = top[0];
+    for (const x of ab.slice().reverse()) {
+      if (x.m < 10) continue;
+      L.polyline(x.g, { renderer: rend, color: heat(Math.min(1, x.m / 180)), weight: x.m >= 60 ? 5 : 3.5, opacity: .9 })
+        .bindPopup(() => `<b>${esc(x.a)} → ${esc(x.b)}</b><br>${esc(x.art)} ${esc(x.l.join(', '))}<br>im Schnitt <b>${min(x.m)}</b> gegenüber dem Fahrplan, ${fmt(x.p * 100)} % der Fahrten verlieren hier eine Minute oder mehr<br><span style="opacity:.7">${fmt(x.n)} Fahrten gemessen</span>`).addTo(layer);
+    }
+    const wx = (d.wx || []).map((w, i) => ({ k: d.wx_namen[i], ...w })).filter(w => w.n >= 300);
+    el.innerHTML = (best ? `<div class="find">Am meisten Zeit verlieren ${esc(({ Bus: 'Busse', 'U-Bahn': 'U-Bahnen', 'S-Bahn': 'S-Bahnen', 'Straßenbahn': 'Straßenbahnen', Regionalzug: 'Regionalzüge', 'Fähre': 'Fähren' })[best.art] || best.art)} in ${esc(S.name)} <b>von ${esc(best.a)} nach ${esc(best.b)}</b> (${best.l.length > 1 ? 'Linien' : 'Linie'} ${esc(best.l.join(', '))}): im Schnitt <b>${min(best.m)}</b> mehr als im Fahrplan, auf diesem einen Abschnitt.</div>` : '')
+      + (wx.length ? `<p class="lab">Ab 3 Minuten zu spät, je nach Wetter</p><div class="wxz">${wx.map(w => `<div><b>${fmt(w.spaet * 100)} %</b>${WXN[w.k] || esc(w.k)}</div>`).join('')}</div>` : '')
+      + `<div class="scale"><span>+10 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+3 min je Abschnitt</span></div>
+      <p class="lab">Größter Zeitverlust (Halt zu Halt)</p>
+      <ol class="top kurz" id="stTop">${top.map((x, i) => `<li data-i="${i}"><span>${esc(x.a)} → ${esc(x.b)}<br><span class="ln">${esc(x.art)} ${esc(x.l.join(', '))} · ${fmt(x.n)} Fahrten gemessen</span></span><span class="v">${min(x.m)}</span></li>`).join('')}</ol>
+      <p class="warn">${wenig ? `<b>Noch wenige Messungen:</b> wir messen hier seit ${esc(datum(d.seit))}, die Werte werden mit jedem Tag genauer. ` : `Gemessen seit ${esc(datum(d.seit))}. `}Gezählt wird, wie viel Verspätung ein Bus oder eine Bahn zwischen zwei Halten dazugewinnt, alle 5 Minuten im Umkreis von rund 8 km um den Hauptbahnhof. Quelle: DELFI-Fahrplan und Echtzeit (CC BY 4.0), Wetter: DWD über Bright Sky.</p>`;
+    $('stTop').onclick = e => { const li = e.target.closest('li[data-i]'); if (li) map.fitBounds(L.latLngBounds(top[+li.dataset.i].g), { maxZoom: 16, padding: [40, 40] }) };
+  }
+
+  // ---- Rad-Unfälle
+  const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  function ortVon(la, lo) {
+    const d = S._busDaten; if (!d) return `bei ${la.toFixed(4)}, ${lo.toFixed(4)}`;
+    let best = null, bd = 1e9; const k = Math.cos(la * Math.PI / 180);
+    for (const x of d.abschnitte) for (const [pt, nm] of [[x.g[0], x.a], [x.g[x.g.length - 1], x.b]]) { const q = ((pt[0] - la) * 111320) ** 2 + ((pt[1] - lo) * 111320 * k) ** 2; if (q < bd) { bd = q; best = nm } }
+    return best && bd < 450 ** 2 ? 'bei ' + best : 'an dieser Stelle';
+  }
+  // Straßenname für einen Unfall-Schwerpunkt (eigener Server), sonst die nächste Haltestelle
+  const strassen = new Map();
+  async function strasse(la, lo) {
+    const k = la.toFixed(4) + ',' + lo.toFixed(4);
+    if (!strassen.has(k)) strassen.set(k, fetch(`https://motis.staucast.de/api/v1/reverse-geocode?place=${k}`).then(r => r.json()).then(d => {
+      const x = (d || []).find(y => y.type === 'ADDRESS' && y.street) || (d || []).find(y => y.type === 'STOP');
+      return x ? (x.street || x.name) : null }).catch(() => null));
+    return strassen.get(k);
+  }
+  function unf(d) {
+    const el = $('stInhalt'), U = d?.rows || [];
+    if (!U.length) { el.innerHTML = '<div class="find">Für diese Stadt liegen keine Unfalldaten vor.</div>'; return }
+    hole(S.bus, HM + S.slug + '.json').then(b => { S._busDaten = b });
+    const ys = [...new Set(U.map(r => r[2]))].sort(), last = ys[ys.length - 1], rows = U.filter(r => r[2] === last), prev = U.filter(r => r[2] === last - 1).length;
+    const z = map.getZoom(), m = z >= 16 ? 40 : z >= 15 ? 70 : z >= 14 ? 120 : z >= 13 ? 220 : z >= 12 ? 380 : 650, dl = m / 111320, dn = m / (111320 * Math.cos(rows[0][0] * Math.PI / 180));
+    const cells = new Map();
+    for (const r of rows) { const key = Math.floor(r[0] / dl) + '|' + Math.floor(r[1] / dn); let c = cells.get(key); if (!c) cells.set(key, c = { n: 0, la: 0, lo: 0, wet: 0, sev: 0, dead: 0 }); c.n++; c.la += r[0]; c.lo += r[1]; if (r[7] >= 1) c.wet++; if (r[6] <= 2) c.sev++; if (r[6] === 1) c.dead++ }
+    const list = [...cells.values()].sort((a, b) => a.n - b.n), ref = Math.max(3, list[Math.floor(list.length * .98)]?.n || 1);
+    for (const c of list) {
+      const la = c.la / c.n, lo = c.lo / c.n;
+      L.circleMarker([la, lo], { renderer: rend, radius: Math.max(2.5, Math.min(16, 2 + Math.sqrt(c.n) * 1.6)), weight: .6, color: 'rgba(0,0,0,.5)', fillColor: heat(Math.min(1, c.n / ref)), fillOpacity: .85 })
+        .bindPopup(() => `<b>${c.n} Rad-Unfall${c.n > 1 ? 'e' : ''}</b> ${esc(ortVon(la, lo))}<br>davon ${c.wet} auf nasser oder glatter Straße<br>${c.sev - c.dead} schwer verletzt${c.dead ? ` · <b>${c.dead} verstorben</b>` : ''}`).addTo(layer);
+    }
+    for (const r of rows) if (r[6] === 1) L.circleMarker([r[0], r[1]], { renderer: rend, radius: 5, weight: 2, color: '#fff', fillColor: '#e4002b', fillOpacity: 1 })
+      .bindPopup(`<b>Hier ist bei einem Rad-Unfall ein Mensch verstorben</b><br>${MON[(r[3] || 1) - 1]} ${r[2]}, gegen ${r[4]} Uhr`).addTo(layer);
+    const n = rows.length, wet = rows.filter(r => r[7] >= 1).length, sev = rows.filter(r => r[6] <= 2).length, dead = rows.filter(r => r[6] === 1).length;
+    const top = [...list].sort((a, b) => b.n - a.n).slice(0, 6);
+    el.innerHTML = `<div class="find"><b>${fmt(n)} Rad-Unfälle mit Verletzten</b> gab es ${last} in ${esc(S.name)} und Umgebung${prev ? ` (${n >= prev ? '+' : '−'}${fmt(Math.abs(n / prev - 1) * 100)} % gegenüber ${last - 1})` : ''}. ${fmt(wet / n * 100)} % passierten auf nasser oder glatter Straße, bei ${fmt(sev)} wurde jemand schwer verletzt${dead ? `, <b>${dead} Menschen starben</b>` : ''}.</div>
+      <div class="scale"><span>1 Unfall</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>${ref}+ auf ${m} m</span></div>
+      <p class="lab">Unfall-Schwerpunkte ${last}</p>
+      <ol class="top kurz" id="stTop">${top.map((c, i) => `<li data-i="${i}"><span><span class="wo">${esc(ortVon(c.la / c.n, c.lo / c.n))}</span><br><span class="ln">davon ${c.sev - c.dead} schwer verletzt${c.dead ? `, ${c.dead} tödlich` : ''} · ${c.wet} bei Nässe</span></span><span class="v">${c.n} Unfälle</span></li>`).join('')}</ol>
+      <p class="warn">Unfälle mit Verletzten, an denen ein Fahrrad beteiligt war (auch Pedelecs), im Umkreis von rund 12 km um den Hauptbahnhof. Quelle: Unfallatlas der Statistischen Ämter des Bundes und der Länder (dl-de/by-2-0).</p>`;
+    $('stTop').onclick = e => { const li = e.target.closest('li[data-i]'); if (li) { const c = top[+li.dataset.i]; map.setView([c.la / c.n, c.lo / c.n], 16) } };
+    const slug = S.slug;
+    top.forEach(async (c, i) => { const s = await strasse(c.la / c.n, c.lo / c.n); const sp = $('stTop')?.querySelector(`li[data-i="${i}"] .wo`); if (s && sp && slug === S.slug) sp.textContent = s });
+  }
+  map.on('zoomend', () => { if (S.slug && S.view === 'unf') male() });
+
+  // ---- Stadtwahl: Karte zum Ort, beim Verschieben übernimmt die Heatmap den neuen Ort
+  const hin = a => { if (!a) return; if (a.m === 'hh') map.setView([53.56, 10.0], 12); else if (a.m === 'de') map.fitBounds([[47.3, 5.9], [55.0, 15.0]]); else if (a.c) map.setView(a.c, 12) };
+  addEventListener('staucast:gebiet', e => { e.preventDefault(); hin(e.detail); zeige(e.detail) });
+  const a0 = lies(); if (a0 && a0.m !== 'hh' && a0.m !== 'ich') hin(a0);
+  addEventListener('DOMContentLoaded', () => { zeige(lies()); window.StaucastStadtwahl && StaucastStadtwahl.folge(map, zeige) });
+})();
