@@ -237,7 +237,7 @@ window.HHJetzt = function (el, o) {
     el.querySelector('.j-rad').hidden = !(A.m === 'ich' || A.m === 'ort');
   }
   // erst die Karte zum Gebiet bewegen, dann laden (das Wetter für Deutschland gilt der Kartenmitte)
-  function neu() { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name }); S.tr = null; if (hhArt() && !S.rd) run('rd', road); render(); run('tr', transit); run('wx', weather) }
+  function neu(still) { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name, still }); S.tr = null; if (hhArt() && !S.rd) run('rd', road); render(); run('tr', transit); run('wx', weather) }
   function ichHolen() {
     if (!navigator.geolocation) { A.c = null; neu(); return }
     S.tr = null; render();
@@ -292,7 +292,24 @@ window.HHJetzt = function (el, o) {
   setInterval(() => visible() && run('ev', events), 15 * 60e3);
   document.addEventListener('visibilitychange', () => { if (visible() && S.tr?.t && Date.now() - S.tr.t > 3 * 60e3) { run('tr', transit); run('rd', road) } });
   // bei "Deutschland" folgt das Wetter der Kartenmitte
-  let kw; const kartenWetter = () => { if (A.m !== 'de') return; clearTimeout(kw); kw = setTimeout(() => run('wx', weather), 1200) };
+  // Karte woandershin geschoben: das Gebiet folgt (weit genug weg), herausgezoomt wird es ganz Deutschland
+  let kw, folgt = 0; const kartenWetter = () => {
+    clearTimeout(kw); kw = setTimeout(async () => {
+      if (!o.center || !o.zoom) { if (A.m === 'de') run('wx', weather); return }
+      const c = o.center(), z = o.zoom(), nr = ++folgt;
+      if (A.m === 'de') {
+        if (z < 10) { run('wx', weather); return }
+        if (inHH(c)) { A = { m: 'hh', r: A.r }; neu(true); return }
+        const name = await ortsname(c); if (nr !== folgt) return;
+        A = { m: 'ort', r: A.r, c, name }; neu(true); return;
+      }
+      if (A.m === 'ich' && !A.c) return;
+      if (z <= 7) { A = { m: 'de', r: A.r }; neu(true); return }
+      if (A.m === 'hh' ? inHH(c) : abstand(mitte(), c) < Math.max(A.r, 5)) return;
+      if (inHH(c)) { if (A.m !== 'hh') { A = { m: 'hh', r: A.r }; neu(true) } return }
+      const name = await ortsname(c); if (nr !== folgt) return;
+      A = { m: 'ort', r: A.r, c, name }; neu(true);
+    }, 1200) };
   // Stadtwahl oben: Gebiet übernehmen (bei "Mein Standort" kommt die Position gleich mit)
   window.addEventListener('staucast:gebiet', e => { const a = e.detail; e.preventDefault(); zu();
     A = a.m === 'ort' ? { m: 'ort', r: a.r || A.r, c: a.c, name: a.name } : { m: a.m, r: a.r || A.r, c: a.c };

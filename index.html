@@ -152,8 +152,8 @@ details.more .grp:first-of-type{border-top:0}
    <label class="row"><input type="checkbox" id="parkOn"> Parkhäuser, freie Plätze <span class="n" id="parkN"></span></label>
   </div>
   <div class="grp"><h2>Wetter</h2>
-   <label class="row"><input type="checkbox" id="radarOn"> Regenradar (DWD)</label>
-   <label class="row"><input type="checkbox" id="warnOn"> Unwetterwarnungen (DWD)</label>
+   <label class="row"><input type="checkbox" id="radarOn"> Regenradar (DWD) <span class="n">antippbar</span></label>
+   <label class="row"><input type="checkbox" id="warnOn"> Unwetterwarnungen (DWD) <span class="n">antippbar</span></label>
   </div>
   <div class="grp"><h2>Haltestellen</h2>
    <label class="row"><input type="checkbox" id="stopsOn" checked> Haltestellen mit Abfahrten (beim Heranzoomen)</label>
@@ -162,7 +162,7 @@ details.more .grp:first-of-type{border-top:0}
   <details class="src"><summary>Was ist Staucast?</summary><p>Staucast zeigt Busse, U-Bahnen, S-Bahnen und Fähren in Hamburg live auf der Karte, dazu Verspätungen, die aktuelle Verkehrslage und Staus, Baustellen, und freie Parkhausplätze. Alles kostenlos, ohne Anmeldung und ohne Werbung.</p><p>Außerdem: <a href="route.html">Route bei jedem Wetter</a> – ist Bahn, Rad oder Auto bei Regen schneller? – und die <a href="heatmap.html">Heatmap</a>, wo Hamburg im Verkehr Zeit verliert.</p></details>
  <details class="src"><summary>Quellen und Lizenzen</summary><p style="margin:4px 0">Die Positionen der Fahrzeuge sind aus Fahrplan und Echtzeit-Verspätungen berechnet, nicht per GPS gemessen.</p><ul><li>Busse und Bahnen: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li><li>Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/verkehrslage" target="_blank" rel="noopener">Verkehrslage Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Baustellen: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/baustellen" target="_blank" rel="noopener">Baustellen Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>; ersatzweise über <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a></li><li>Parkhäuser: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende (<a href="https://api.hamburg.de/datasets/v1/parkhaeuser" target="_blank" rel="noopener">Parkhäuser Hamburg</a>), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a></li><li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li><li>Fußballspiele (Heimspiele HSV und FC St. Pauli): <a href="https://www.openligadb.de" target="_blank" rel="noopener">OpenLigaDB</a></li><li>Regenradar und Wetterwarnungen: <a href="https://www.dwd.de/copyright" target="_blank" rel="noopener">Deutscher Wetterdienst</a> (Warnflächen alle 10 Minuten über den eigenen Server)</li><li>Verkehrsmeldungen: Freie und Hansestadt Hamburg, Polizei, <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">Datenlizenz Deutschland Namensnennung 2.0</a></li><li>Abfahrten an Haltestellen: eigener MOTIS-Server mit DELFI-Fahrplan und -Echtzeit</li><li>Wetter im Kasten „jetzt“: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>; „üblich“ aus der eigenen Auswertung (<a href="heatmap.html">Heatmap</a>)</li></ul></details>
  <details class="staedte-box" style="font-size:12px;margin-top:8px"><summary style="cursor:pointer;opacity:.75">Zugverspätungen in anderen Städten</summary><p style="line-height:1.8;margin:6px 0 0"><a href="stadt/augsburg/">Augsburg</a> · <a href="stadt/berlin/">Berlin</a> · <a href="stadt/bremen/">Bremen</a> · <a href="stadt/cottbus/">Cottbus</a> · <a href="stadt/dortmund/">Dortmund</a> · <a href="stadt/dresden/">Dresden</a> · <a href="stadt/duesseldorf/">Düsseldorf</a> · <a href="stadt/erfurt/">Erfurt</a> · <a href="stadt/flensburg/">Flensburg</a> · <a href="stadt/frankfurt/">Frankfurt</a> · <a href="stadt/freiburg/">Freiburg</a> · <a href="stadt/fulda/">Fulda</a> · <a href="stadt/greifswald/">Greifswald</a> · <a href="stadt/goettingen/">Göttingen</a> · <a href="stadt/halle-saale/">Halle (Saale)</a> · <a href="stadt/hamburg/">Hamburg</a> · <a href="stadt/hannover/">Hannover</a> · <a href="stadt/hof/">Hof</a> · <a href="stadt/kassel/">Kassel</a> · <a href="stadt/kempten/">Kempten</a> · <a href="stadt/kiel/">Kiel</a> · <a href="stadt/koblenz/">Koblenz</a> · <a href="stadt/koeln/">Köln</a> · <a href="stadt/leipzig/">Leipzig</a> · <a href="stadt/magdeburg/">Magdeburg</a> · <a href="stadt/mannheim/">Mannheim</a> · <a href="stadt/muenchen/">München</a> · <a href="stadt/muenster/">Münster</a> · <a href="stadt/nuernberg/">Nürnberg</a> · <a href="stadt/oldenburg/">Oldenburg</a> · <a href="stadt/osnabrueck/">Osnabrück</a> · <a href="stadt/passau/">Passau</a> · <a href="stadt/regensburg/">Regensburg</a> · <a href="stadt/rostock/">Rostock</a> · <a href="stadt/saarbruecken/">Saarbrücken</a> · <a href="stadt/schwerin/">Schwerin</a> · <a href="stadt/stuttgart/">Stuttgart</a> · <a href="stadt/trier/">Trier</a> · <a href="stadt/ulm/">Ulm</a> · <a href="stadt/wuerzburg/">Würzburg</a></p></details>
- <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75">Keine Cookies, kein Tracking. <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75">Statistik nur mit deiner Einwilligung. <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
  </div>
 </aside>
 <section class="jetzt" id="jetzt" aria-label="Hamburg jetzt" aria-live="polite"></section>
@@ -312,6 +312,34 @@ async function warnLaden(){try{const d=await(await fetch('https://motis.staucast
  warnL.clearLayers();warnL.addData(d);warnZeit=now}catch(e){}}
 const warnSet=on=>{$('warnOn').checked=on;if(on){if(Date.now()-warnZeit>6e5)warnLaden();warnL.addTo(map)}else map.removeLayer(warnL);moreN()};
 setInterval(()=>{if(map.hasLayer(warnL))warnLaden()},10*60e3);
+// ---- Antippen auf der Karte: Warnungen an dieser Stelle und, bei Regenradar, Regen hier und in den nächsten Stunden
+function imPolygon(ll,ring){let x=ll.lng,y=ll.lat,inn=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inn=!inn}return inn}
+function warnHier(ll){const out=[];warnL.eachLayer(l=>{const g=l.feature.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+ if(l.getBounds().contains(ll)&&polys.some(p=>imPolygon(ll,p[0])&&!p.slice(1).some(h=>imPolygon(ll,h))))out.push(l.feature.properties)});
+ const R={Minor:1,Moderate:2,Severe:3,Extreme:4};return out.sort((a,b)=>(R[b.severity]||0)-(R[a.severity]||0))}
+const zeitDE=s=>s?new Date(s).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
+const SEVN={Minor:'Wetterwarnung',Moderate:'Markante Wetterwarnung',Severe:'Unwetterwarnung',Extreme:'Extreme Unwetterwarnung'};
+map.on('click',async e=>{
+ const oe=e.originalEvent;if(oe&&(oe._stopped||oe.target.closest?.('.leaflet-interactive,.leaflet-marker-icon')))return;
+ const w=map.hasLayer(warnL)?warnHier(e.latlng):[],r=map.hasLayer(radar);if(!w.length&&!r)return;
+ const titel=s=>{const t=String(s||'');return t.charAt(0)+t.slice(1).toLowerCase()};
+ let h=w.slice(0,3).map(p=>{const c=(p.ec_area_color||'255 235 59').split(' ').join(',');
+  return `<div style="border-left:5px solid rgb(${c});padding:2px 0 2px 8px;margin:0 0 8px"><b>${esc(titel(p.event))}</b><br><span style="color:#7f8791">${SEVN[p.severity]||'Warnung'}${p.areadesc?' · '+esc(p.areadesc):''}</span><br>${zeitDE(p.onset)} bis ${zeitDE(p.expires)}</div>`}).join('');
+ if(map.hasLayer(warnL)&&!w.length&&r)h+='<p style="margin:0 0 6px;color:#7f8791">Hier keine Wetterwarnung.</p>';
+ {const j=$('jetzt');if(j&&!j.classList.contains('min'))j.querySelector('.j-min')?.click()}
+ const breit=innerWidth>600&&!$('panel').classList.contains('min');
+ const pop=L.popup({maxWidth:250,maxHeight:330,autoPanPaddingTopLeft:[breit?420:12,70],autoPanPaddingBottomRight:[60,30]}).setLatLng(e.latlng).setContent((r?'<div class="rr" style="margin-bottom:10px">Regen hier wird geladen …</div>':'')+h).openOn(map);
+ if(!r)return;
+ // Ort auf etwa 1 km gerundet an Bright Sky (wie im Kasten "jetzt")
+ const lat=e.latlng.lat.toFixed(2),lon=e.latlng.lng.toFixed(2),now=new Date(),bis=new Date(now.getTime()+864e5),tag=t=>t.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ try{const[c,f]=await Promise.all([fetch(`https://api.brightsky.dev/current_weather?lat=${lat}&lon=${lon}`).then(x=>x.json()),
+   fetch(`https://api.brightsky.dev/weather?lat=${lat}&lon=${lon}&date=${tag(now)}&last_date=${tag(bis)}&tz=Europe/Berlin`).then(x=>x.json())]);
+  const p=c.weather?.precipitation_60??0,nx=(f.weather||[]).filter(x=>{const t=Date.parse(x.timestamp);return t>now&&t<=now.getTime()+4*3600e3});
+  const mm=v=>(v||0).toFixed(1).replace('.',',');
+  const jetzt=p>=.1?`<b>Regnet hier gerade: ${mm(p)} mm in der letzten Stunde.</b>`:(w1=>w1?`<b>Hier gerade trocken, ab ${new Date(w1.timestamp).getHours()} Uhr Regen.</b>`:'<b>Hier gerade trocken, die nächsten Stunden auch.</b>')(nx.find(x=>(x.precipitation||0)>=.1));
+  const std=nx.map(x=>`<span style="display:inline-block;text-align:center;min-width:42px;padding:3px 2px;border-radius:6px;${(x.precipitation||0)>=.1?'background:rgba(61,139,217,.25)':''}">${new Date(x.timestamp).getHours()} Uhr<br><b>${mm(x.precipitation)}</b></span>`).join('');
+  if(pop.isOpen())pop.setContent(`<div style="margin-bottom:10px">${jetzt}<div style="margin-top:6px;font-size:12px">${std}</div><div style="font-size:11px;color:#7f8791;margin-top:4px">mm pro Stunde · DWD über Bright Sky</div></div>`+h)}
+ catch(err){if(pop.isOpen())pop.setContent('<p style="margin:0 0 8px">Regen hier gerade nicht abrufbar.</p>'+h)}});
 $('warnOn').onchange=e=>warnSet(e.target.checked);
 // ---- Polizei-Meldungen
 const POL=HHPolizei(map,{count:n=>$('polN').textContent=n==null?'':n});
@@ -330,12 +358,13 @@ function gebietUI(a){const hh=a.m==='hh'||(a.m!=='de'&&inHHc(a.c));
  document.querySelector('.panel .sub').textContent=hh?'Busse, Bahnen und Straßen in Hamburg, live':`Busse und Bahnen in ${n}, live`;
  $('map').setAttribute('aria-label','Karte '+(hh?'Hamburg':n))}
 const onArea=a=>{areaLayer.clearLayers();gebietUI(a);
+ if(a.still){if(a.c&&a.m!=='hh'&&a.m!=='de')L.circle(a.c,{radius:a.r*1000,color:'#2f81f7',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(areaLayer);return}
  if(a.m==='hh')map.setView([53.5511,9.9937],12);
  else if(a.m==='de')map.fitBounds([[47.3,5.9],[55.0,15.0]]);
  else if(a.c){const c=L.circle(a.c,{radius:a.r*1000,color:'#2f81f7',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(areaLayer);map.fitBounds(c.getBounds(),{padding:[20,20]})}};
 const J=HHJetzt($('jetzt'),{catOf:V.catOf,badge:V.badge,onArea,
  onRadar:()=>radarSet(!map.hasLayer(radar)),radarOn:()=>map.hasLayer(radar),onWarn:()=>{warnSet(true);if(map.getZoom()>8)map.setZoom(8)},
- center:()=>{const c=map.getCenter();return[c.lat,c.lng]},
+ center:()=>{const c=map.getCenter();return[c.lat,c.lng]},zoom:()=>map.getZoom(),
  onLate:()=>{const c=$('markLate');c.checked=!c.checked;drawVehicles()},
  onLine:l=>{$('lineQ').value=l;$('lineQ').dispatchEvent(new Event('input'))},
  onTraffic:()=>{const c=$('trafficOn');if(!c.checked){c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))}$('more').open=true;if(innerWidth>600)openPanel()},

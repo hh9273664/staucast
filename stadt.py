@@ -129,7 +129,7 @@ def footer(alle, jetzt=None):
     links = " · ".join(
         f'<a href="/stadt/{slug(s)}/"{" aria-current=page" if s == jetzt else ""}>{e(s)}</a>' for s in alle)
     return (f'<footer><h2>Andere Städte</h2><p class="staedte">{links}</p>'
-            '<p class="mute">Keine Cookies, kein Tracking. <a href="/impressum.html">Impressum</a> · '
+            '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
             '<a href="/datenschutz.html">Datenschutz</a></p></footer>')
 
 
@@ -237,7 +237,7 @@ def main():
 <body><main><nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Bahn</a></nav>
 <h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Zugverspätungen und Wetter in deutschen Städten</h1><p class="lead">Abfahrten am Hauptbahnhof in Echtzeit, Wetter und wie pünktlich die Züge bei Regen, Schnee und Sturm sind.</p>
 <ul class="spalten">{liste}</ul>
-<p class="mute">Keine Cookies, kein Tracking. <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></p></main>
+<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></p></main>
 <script src="/zaehler.js" defer></script></body></html>
 """)
     # Sitemap ergänzen (nur in der fertigen Webseite, nicht im Arbeitsordner)
