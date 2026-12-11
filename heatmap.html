@@ -229,7 +229,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
 const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
-const map=L.map('map',{preferCanvas:true,zoomControl:false}).setView([53.56,10.0],12);
+const map=L.map('map',{preferCanvas:true,zoomControl:false}).setView([53.56,10.0],12);window.staucastKarte=map;
 L.control.zoom({position:'topright'}).addTo(map);
 HHBase(map,{dark});
 const rend=L.canvas({padding:.3}),layer=L.layerGroup().addTo(map);
@@ -593,8 +593,12 @@ addEventListener('modus',e=>{if(e.detail.experte)return;document.querySelectorAl
  function zeige(a){if(!a||a.m==='hh'||a.m==='ich'&&!a.c){box.hidden=true;return}
   const S=window.StaucastStadtwahl,st=S&&a.name&&S.STAEDTE.find(s=>s[0]===a.name),wo=a.m==='de'?'ganz Deutschland':esc(a.name||'deinen Ort');
   box.innerHTML=`Die Heatmap gibt es bisher nur für Hamburg, weil wir die Messwerte über Wochen sammeln. Für ${wo} gibt es live: <a href="./">Live-Karte</a>${st?` · <a href="/stadt/${st[1]}/">Zugverspätungen ${esc(st[0])}</a>`:''} · <a href="bahn.html">Bahn und Wetter</a>.`;box.hidden=false}
- addEventListener('staucast:gebiet',e=>{e.preventDefault();zeige(e.detail)});
- try{zeige(JSON.parse(localStorage.getItem('staucast.gebiet')))}catch(e){}})();
+ // Karte zum gewählten Ort (dort ist die Karte noch leer, der Hinweis oben erklärt es)
+ const map=window.staucastKarte;
+ const hin=a=>{if(!a||!map)return;if(a.m==='hh')map.setView([53.56,10.0],12);else if(a.m==='de')map.fitBounds([[47.3,5.9],[55.0,15.0]]);else if(a.c)map.setView(a.c,12)};
+ addEventListener('staucast:gebiet',e=>{e.preventDefault();zeige(e.detail);hin(e.detail)});
+ try{const a=JSON.parse(localStorage.getItem('staucast.gebiet'));zeige(a);if(a&&a.m!=='hh'&&a.m!=='ich')hin(a)}catch(e){}
+ addEventListener('DOMContentLoaded',()=>window.StaucastStadtwahl&&StaucastStadtwahl.folge(map,zeige))})();
 </script>
 <script src="stadtwahl.js" defer></script>
 <script src="zaehler.js" defer></script>

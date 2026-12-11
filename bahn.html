@@ -187,6 +187,7 @@ const PADB=innerWidth>600?{paddingTopLeft:[410,16],paddingBottomRight:[16,16]}:{
 const gebietKarte=a=>{if(!a)return;const c=a.m==='hh'?[53.55,10.0]:a.c;if(a.m==='de'||!c)map.fitBounds(DE,PADB);else map.fitBounds(L.latLng(c).toBounds(60000),PADB)};
 try{const a=JSON.parse(localStorage.getItem('staucast.gebiet'));if(a&&a.m!=='hh'&&a.m!=='ich')gebietKarte(a)}catch(e){}
 addEventListener('staucast:gebiet',e=>{e.preventDefault();gebietKarte(e.detail)});
+addEventListener('DOMContentLoaded',()=>window.StaucastStadtwahl&&StaucastStadtwahl.folge(map));
 L.control.zoom({position:'topright'}).addTo(map);
 HHBase(map,{dark});
 

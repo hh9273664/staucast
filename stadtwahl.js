@@ -124,6 +124,38 @@
   }
   // Der Kasten "jetzt" kann das Gebiet auch selbst ändern: Beschriftung mitziehen
   window.addEventListener('staucast:gebiet-intern', e => beschrifte(e.detail));
-  window.StaucastStadtwahl = { lies, setze, name, STAEDTE };
+  // Karten auf Route, Bahn und Heatmap: Verschiebt man sie an einen anderen Ort, gilt dieser Ort sofort als Wahl
+  // (ohne die Karte zurückzuspringen). Herausgezoomt wird es ganz Deutschland. cb(neu) bekommt die neue Wahl.
+  const inHH = c => c[0] > 53.39 && c[0] < 53.74 && c[1] > 9.73 && c[1] < 10.33;
+  async function ortsname(c) {
+    try {
+      const d = await (await fetch(`${TR}/reverse-geocode?place=${c[0].toFixed(3)},${c[1].toFixed(3)}`)).json();
+      const ar = d?.[0]?.areas || [], x = ar.find(y => y.default) || ar.filter(y => y.adminLevel >= 6 && y.adminLevel <= 8).pop();
+      return x ? x.name : null;
+    } catch (e) { return null }
+  }
+  function folge(map, cb) {
+    // nur Bewegungen, die du selbst machst (Ziehen, Zoomen, Tasten), nicht das Einpassen einer Route
+    let nr = 0, selbst = 0; const el = map.getContainer();
+    ['pointerdown', 'mousedown', 'wheel', 'touchstart', 'keydown'].forEach(ev => el.addEventListener(ev, () => selbst = Date.now(), { passive: true, capture: true }));
+    map.on('dragstart zoomstart', () => { if (selbst && Date.now() - selbst < 1500) selbst = Date.now() });
+    map.on('dragstart', () => selbst = Date.now());
+    map.on('moveend', async () => {
+      if (Date.now() - selbst > 4000) return;
+      const a = lies() || { m: 'hh', r: 10 }, m = map.getCenter(), c = [m.lat, m.lng], z = map.getZoom(), id = ++nr;
+      let neu = null;
+      if (z <= 7) { if (a.m !== 'de') neu = { m: 'de', r: a.r } }
+      else if (z < 10) return;
+      else if (inHH(c)) { if (a.m !== 'hh') neu = { m: 'hh', r: a.r } }
+      else if (a.m === 'hh' || a.m === 'de' || !a.c || dist(a.c, c) >= 1.5) {
+        const n = await ortsname(c); if (id !== nr || !n) return;
+        neu = { m: 'ort', c: [+c[0].toFixed(4), +c[1].toFixed(4)], name: n, r: a.r || 10 };
+      }
+      if (!neu) return;
+      try { localStorage.setItem(KEY, JSON.stringify(neu)) } catch (e) {}
+      beschrifte(neu); cb && cb(neu);
+    });
+  }
+  window.StaucastStadtwahl = { lies, setze, name, STAEDTE, folge };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', los) : los();
 })();

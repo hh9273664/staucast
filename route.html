@@ -134,6 +134,7 @@ const map=L.map('map',{zoomControl:false}).setView([53.56,10.0],12);
 const gebietKarte=a=>{if(!a)return;if(a.m==='de')map.fitBounds([[47.3,5.9],[55.0,15.0]]);else if(a.m==='hh')map.setView([53.56,10.0],12);else if(a.c)map.setView(a.c,12)};
 try{const a=JSON.parse(localStorage.getItem('staucast.gebiet'));if(a&&a.m!=='ich'&&!new URLSearchParams(location.search).has('von'))gebietKarte(a)}catch(e){}
 addEventListener('staucast:gebiet',e=>{e.preventDefault();if(e.detail.m==='ich'&&e.detail.c)map.setView(e.detail.c,13);else gebietKarte(e.detail)});
+addEventListener('DOMContentLoaded',()=>window.StaucastStadtwahl&&StaucastStadtwahl.folge(map));
 L.control.zoom({position:'topright'}).addTo(map);
 HHBase(map,{dark});
 const routeLayer=L.layerGroup().addTo(map),pinLayer=L.layerGroup().addTo(map);
