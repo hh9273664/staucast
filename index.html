@@ -123,13 +123,13 @@ details.more .grp:first-of-type{border-top:0}
  .leaflet-control-zoom{display:none}
 }
 @media(min-width:601px) and (max-width:820px){.jetzt{width:280px}}
-.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1 1 auto;white-space:nowrap;text-align:center;padding:6px 3px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 </style>
 </head>
 <body data-seite="live">
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel" id="panel">
- <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./" aria-current="page">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a></nav>
+ <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./" aria-current="page">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html">Rangliste</a></nav>
  <button class="tog" id="tog" type="button" aria-expanded="true">Einklappen</button>
   <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Staucast</h1>
  <p class="sub">Busse, Bahnen und Straßen in Hamburg, live</p>

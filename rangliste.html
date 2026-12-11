@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deutschlands unpünktlichste Bus- und Bahnlinien – live | Staucast</title>
+<meta name="description" content="Welche Bus-, Straßenbahn- und U-Bahn-Linien in Deutschland sind gerade am unpünktlichsten? Rangliste aus 40 Städten, alle 5 Minuten neu gemessen – mit Wetter: wie viel mehr Verspätung bringen Regen und Schnee?">
+<link rel="canonical" href="https://staucast.de/rangliste.html">
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Staucast">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Deutschlands unpünktlichste Linien – live">
+<meta property="og:description" content="Rangliste aus 40 Städten, alle 5 Minuten neu gemessen, mit Wetter.">
+<meta property="og:url" content="https://staucast.de/rangliste.html">
+<meta property="og:image" content="https://staucast.de/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="vendor/fonts/archivo.css">
+<link rel="stylesheet" href="legal.css">
+<style>
+/* Rangliste: ruhige Auswertungsseite im Stil von Impressum und Datenschutz, mit Tabellen statt Karte */
+main{max-width:860px}
+.lead{font-size:17px;margin:0 0 14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.seg button{font:600 14px Archivo,system-ui;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.find{border-left:4px solid var(--accent);background:light-dark(#f6f7f9,#161b22);padding:12px 14px;border-radius:8px;margin:14px 0;font-size:16px}
+.find.rain{border-left-color:#2f7fd8}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.r{color:var(--mute);width:2.2em}
+.ln{display:inline-block;min-width:2.4em;text-align:center;font-weight:700;padding:1px 7px;border-radius:5px;background:#9b1520;color:#fff;font-size:14px}
+.ln.Bus{background:#b0124a}.ln.Straßenbahn{background:#c4161c}.ln.U-Bahn{background:#1f5fa8}.ln.S-Bahn{background:#1a8a3a}.ln.Regionalzug{background:#6b7280}.ln.Fähre{background:#0b8aa5}
+.art{color:var(--mute);font-size:13px}
+.bar{height:6px;border-radius:3px;background:linear-gradient(90deg,#f39200,#e4002b);margin-top:4px}
+.wxz{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.wxz div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}.wxz b{display:block;font-size:22px}
+a.stadt{font-weight:600}
+.leer{color:var(--mute);padding:14px 0}
+@media (max-width:600px){.weg{display:none}td,th{padding:7px 5px}}
+</style>
+</head>
+<body>
+<main>
+<nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html" aria-current="page" style="color:var(--ink)">Rangliste</a></nav>
+<h1><img class="logo" src="icon.svg" alt="" width="24" height="24" style="vertical-align:-3px;margin-right:8px">Deutschlands unpünktlichste Linien</h1>
+<p class="lead">Busse, Straßenbahnen, U- und S-Bahnen in 40 Städten, alle 5 Minuten neu gemessen. Gezählt wird, wie viele Fahrten <b>3 Minuten oder mehr</b> zu spät sind – und was das Wetter damit zu tun hat.</p>
+
+<div class="seg" id="zeit" role="group" aria-label="Zeitraum"><button data-v="jetzt">Gerade jetzt</button><button data-v="heute">Heute</button><button data-v="woche">7 Tage</button></div>
+<div class="seg" id="arten" role="group" aria-label="Verkehrsmittel"></div>
+<div id="kern"></div>
+
+<h2>Linien</h2>
+<div id="linien"><p class="leer">Lade …</p></div>
+
+<h2>Städte im Vergleich</h2>
+<p class="mute" style="margin-top:0">Anteil der Fahrten ab 3 Minuten zu spät, dazu das Wetter in der Stadt gerade jetzt.</p>
+<div id="staedte"></div>
+
+<h2>Und das Wetter?</h2>
+<div id="wetter"></div>
+
+<p class="mute" id="stand"></p>
+<p class="mute">So wird gemessen: Alle 5 Minuten fragt Staucast für jede der 40 Städte die Fahrten im Umkreis von rund 8 km um den Hauptbahnhof ab und vergleicht Echtzeit mit Fahrplan. Fahrten ohne Echtzeit zählen nicht mit. In die Liste kommen nur Linien mit genug Fahrten (gerade jetzt mindestens 3, heute und über 7 Tage mehr). Quelle: DELFI-Fahrplan und Echtzeit (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>) über den eigenen <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Wetter: Deutscher Wetterdienst über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>.</p>
+<p class="mute">Statistik nur mit deiner Einwilligung. <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+</main>
+<script>
+window.STAEDTE = [["Augsburg", "augsburg", 48.3654, 10.8856], ["Berlin", "berlin", 52.5256, 13.3695], ["Bremen", "bremen", 53.0835, 8.8138], ["Cottbus", "cottbus", 51.7505, 14.3275], ["Dortmund", "dortmund", 51.5179, 7.4593], ["Dresden", "dresden", 51.0399, 13.7329], ["Düsseldorf", "duesseldorf", 51.22, 6.7943], ["Erfurt", "erfurt", 50.9724, 11.038], ["Flensburg", "flensburg", 54.774, 9.4365], ["Frankfurt", "frankfurt", 50.1067, 8.6628], ["Freiburg", "freiburg", 47.9968, 7.8414], ["Fulda", "fulda", 50.5549, 9.6842], ["Greifswald", "greifswald", 54.0929, 13.3703], ["Göttingen", "goettingen", 51.5368, 9.9261], ["Halle (Saale)", "halle-saale", 51.4775, 11.9871], ["Hamburg", "hamburg", 53.5527, 10.0069], ["Hannover", "hannover", 52.3765, 9.7411], ["Hof", "hof", 50.3084, 11.9247], ["Kassel", "kassel", 51.3183, 9.4895], ["Kempten", "kempten", 47.7121, 10.3165], ["Kiel", "kiel", 54.315, 10.132], ["Koblenz", "koblenz", 50.3509, 7.5883], ["Köln", "koeln", 50.943, 6.9587], ["Leipzig", "leipzig", 51.3455, 12.3821], ["Magdeburg", "magdeburg", 52.1305, 11.627], ["Mannheim", "mannheim", 49.4794, 8.4689], ["München", "muenchen", 48.1402, 11.5583], ["Münster", "muenster", 51.9566, 7.6357], ["Nürnberg", "nuernberg", 49.4456, 11.083], ["Oldenburg", "oldenburg", 53.1443, 8.2227], ["Osnabrück", "osnabrueck", 52.2729, 8.0618], ["Passau", "passau", 48.5736, 13.4508], ["Regensburg", "regensburg", 49.0117, 12.0996], ["Rostock", "rostock", 54.0782, 12.1311], ["Saarbrücken", "saarbruecken", 49.2411, 6.991], ["Schwerin", "schwerin", 53.6347, 11.4075], ["Stuttgart", "stuttgart", 48.7848, 9.1828], ["Trier", "trier", 49.7568, 6.6525], ["Ulm", "ulm", 48.3994, 9.9826], ["Würzburg", "wuerzburg", 49.8018, 9.9358]];  // Name, Seite, Lage des Hauptbahnhofs (wie auf dem Server)
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 0) => n == null || isNaN(n) ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d });
+  const pz = x => fmt(x * 100) + ' %';
+  const WXN = { trocken: '☀️ trocken', nass: '🌧️ Regen', schnee: '❄️ Schnee', hitze: '🔥 Hitze' };
+  const WXI = { trocken: '☀️', nass: '🌧️', schnee: '❄️', hitze: '🔥' };
+  const MEHR = { Bus: 'Busse', Straßenbahn: 'Straßenbahnen', 'U-Bahn': 'U-Bahnen', 'S-Bahn': 'S-Bahnen', Regionalzug: 'Regionalzüge', 'Fähre': 'Fähren' };
+  const URL = location.hostname === 'localhost' ? 'data/hm-test/rangliste.json' : 'https://motis.staucast.de/daten/rangliste.json';
+  const WX_MIN = 300;  // Fahrten je Wetter, ab denen wir vergleichen
+  const S = { zeit: 'heute', art: 'alle', d: null };
+
+  // Link zur Heatmap der Stadt: Ort merken wie die Stadtwahl, dann hinüber
+  window.zurStadt = (slug, ziel) => {
+    const st = (window.STAEDTE || []).find(s => s[1] === slug);
+    if (st) localStorage.setItem('staucast.gebiet', JSON.stringify(slug === 'hamburg' ? { m: 'hh' } : { m: 'ort', c: [st[2], st[3]], name: st[0] }));
+    location.href = ziel;
+  };
+
+  function linien() {
+    const d = S.d, L = (d[S.zeit]?.linien || []).filter(x => S.art === 'alle' || x.art === S.art).slice(0, 30);
+    if (!L.length) { $('linien').innerHTML = `<p class="leer">${S.zeit === 'woche' ? 'Für die 7-Tage-Liste braucht jede Linie mehr Fahrten, als wir bisher gemessen haben. Sie füllt sich in den nächsten Tagen.' : 'Gerade keine Linie mit genug Fahrten.'}</p>`; return }
+    const max = Math.max(...L.map(x => x.spaet));
+    $('linien').innerHTML = `<table><thead><tr><th></th><th>Linie</th><th>Stadt</th><th class="n">zu spät</th><th class="n">im Schnitt</th><th class="n weg">Fahrten</th></tr></thead><tbody>${L.map((x, i) => `<tr><td class="r">${i + 1}</td><td><span class="ln ${esc(x.art)}">${esc(x.linie)}</span> <span class="art">${esc(x.art)}</span></td><td>${esc(x.stadt)}</td><td class="n"><b>${pz(x.spaet)}</b><div class="bar" style="width:${Math.max(8, x.spaet / max * 100)}%"></div></td><td class="n">+${fmt(x.schnitt, 1)} min</td><td class="n weg">${fmt(x.n)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function staedte() {
+    const d = S.d, st = d[S.zeit]?.staedte?.length ? d[S.zeit].staedte : d.heute?.staedte || [];
+    $('staedte').innerHTML = st.length ? `<table><thead><tr><th></th><th>Stadt</th><th class="n">zu spät</th><th class="n">im Schnitt</th><th class="n weg">Fahrten</th><th>Wetter</th><th class="weg"></th></tr></thead><tbody>${st.map((x, i) => {
+      const w = d.wetter?.[x.seite]?.jetzt;
+      return `<tr><td class="r">${i + 1}</td><td><a class="stadt" href="heatmap.html" onclick="zurStadt('${esc(x.seite)}','heatmap.html');return false">${esc(x.stadt)}</a></td><td class="n"><b>${pz(x.spaet)}</b></td><td class="n">+${fmt(x.schnitt, 1)} min</td><td class="n weg">${fmt(x.n)}</td><td title="${esc(WXN[w] || '')}">${WXI[w] || ''}</td><td class="weg"><a href="./" onclick="zurStadt('${esc(x.seite)}','./');return false">live</a></td></tr>`
+    }).join('')}</tbody></table>` : '<p class="leer">Noch keine Werte.</p>';
+  }
+  // Wetter: Anteil zu spät je Wetter, je Stadt und für alle 40 zusammen (seit Beginn der Messung)
+  function wetter() {
+    const d = S.d, N = d.wx_namen || [], W = d.wetter || {};
+    const sum = N.map(() => [0, 0]);
+    for (const s of Object.values(W)) (s.wx || []).forEach((w, i) => { sum[i][0] += w[0]; sum[i][1] += w[1] });
+    const gut = N.map((k, i) => ({ k, n: sum[i][0], p: sum[i][0] ? sum[i][1] / sum[i][0] : null })).filter(x => x.n >= WX_MIN);
+    // fairer Vergleich: nur Städte, in denen es beides schon gab (sonst vergleicht man Berlin mit München statt Regen mit trocken)
+    const fair = k => { const i = N.indexOf('trocken'), j = N.indexOf(k); let a = [0, 0], b = [0, 0], n = 0;
+      for (const s of Object.values(W)) { const w = s.wx || []; if (w[i]?.[0] >= 100 && w[j]?.[0] >= 100) { a[0] += w[i][0]; a[1] += w[i][1]; b[0] += w[j][0]; b[1] += w[j][1]; n++ } }
+      return n ? { k, n, tr: a[1] / a[0], p: b[1] / b[0] } : null };
+    const sch = [fair('nass'), fair('schnee')].filter(Boolean).sort((a, b) => (b.p - b.tr) - (a.p - a.tr))[0];
+    const jetzt = {}; for (const s of Object.values(W)) if (s.jetzt) jetzt[s.jetzt] = (jetzt[s.jetzt] || 0) + 1;
+    const lage = Object.entries(jetzt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${WXN[k] || k} in ${n} ${n === 1 ? 'Stadt' : 'Städten'}`).join(', ');
+    let html = '';
+    if (sch) html += `<div class="find rain">In ${sch.n === 1 ? 'der Stadt' : `den ${sch.n} Städten`}, in denen wir beides schon gemessen haben, sind bei ${sch.k === 'schnee' ? 'Schnee' : 'Regen'} <b>${pz(sch.p)}</b> der Fahrten 3 Minuten oder mehr zu spät, bei trockenem Wetter ${pz(sch.tr)}.</div>`;
+    html += gut.length ? `<p class="mute" style="margin:10px 0 0">Alle 40 Städte zusammen:</p><div class="wxz">${gut.map(x => `<div><b>${pz(x.p)}</b>${WXN[x.k] || esc(x.k)} zu spät<br><span class="art">${fmt(x.n)} Fahrten</span></div>`).join('')}</div>` : '';
+    if (gut.length < 2) html += `<p>Jede Messung merkt sich das Wetter in der Stadt. Den Vergleich trocken, Regen und Schnee zeigen wir, sobald für jedes Wetter genug Fahrten gemessen sind – Regen kommt meist in den ersten Tagen dazu, Schnee beim ersten Schneefall.</p>`;
+    if (lage) html += `<p class="mute">Gerade: ${lage}.</p>`;
+    // Städte mit eigenem Vergleich
+    const st = Object.entries(W).map(([slug, s]) => {
+      const w = s.wx || [], i = N.indexOf('trocken'), j = N.indexOf('nass');
+      return w[i]?.[0] >= WX_MIN && w[j]?.[0] >= WX_MIN ? { slug, tr: w[i][1] / w[i][0], na: w[j][1] / w[j][0] } : null;
+    }).filter(Boolean).map(x => ({ ...x, diff: x.na - x.tr })).sort((a, b) => b.diff - a.diff).slice(0, 10);
+    if (st.length) {
+      const nm = Object.fromEntries((window.STAEDTE || []).map(s => [s[1], s[0]]));
+      html += `<p style="margin-bottom:0"><b>Wo Regen am meisten ausmacht</b></p><table><thead><tr><th>Stadt</th><th class="n">☀️ trocken</th><th class="n">🌧️ Regen</th><th class="n">Unterschied</th></tr></thead><tbody>${st.map(x => `<tr><td>${esc(nm[x.slug] || x.slug)}</td><td class="n">${pz(x.tr)}</td><td class="n">${pz(x.na)}</td><td class="n"><b>${x.diff >= 0 ? '+' : '−'}${fmt(Math.abs(x.diff) * 100)} Punkte</b></td></tr>`).join('')}</tbody></table>`;
+    }
+    $('wetter').innerHTML = html;
+  }
+  function kern() {
+    const d = S.d, x = (d[S.zeit]?.linien || []).filter(y => S.art === 'alle' || y.art === S.art)[0], st = d[S.zeit]?.staedte || [];
+    const t = { jetzt: 'Gerade jetzt', heute: 'Heute', woche: 'In den letzten 7 Tagen' }[S.zeit];
+    $('kern').innerHTML = x ? `<div class="find">${t} am unpünktlichsten: <b>${esc(x.art)} ${esc(x.linie)} in ${esc(x.stadt)}</b> – ${pz(x.spaet)} der Fahrten mindestens 3 Minuten zu spät, im Schnitt +${fmt(x.schnitt, 1)} min.${st.length > 1 ? ` Bei den Städten liegt ${esc(st[0].stadt)} vorn (${pz(st[0].spaet)}), am pünktlichsten ist ${esc(st[st.length - 1].stadt)} (${pz(st[st.length - 1].spaet)}).` : ''}</div>` : '';
+  }
+  function male() {
+    document.querySelectorAll('#zeit button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.zeit)));
+    const arten = [...new Set(['jetzt', 'heute', 'woche'].flatMap(z => (S.d[z]?.linien || []).map(x => x.art)))].sort();
+    $('arten').innerHTML = ['alle', ...arten].map(a => `<button data-v="${esc(a)}" aria-pressed="${S.art === a}">${a === 'alle' ? 'Alle' : esc(MEHR[a] || a)}</button>`).join('');
+    kern(); linien(); staedte(); wetter();
+    const t = new Date(S.d.stand);
+    $('stand').textContent = `Stand ${t.toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} Uhr · wird alle 5 Minuten neu berechnet · gemessen seit ${new Date(S.d.tage?.[0] || S.d.tag).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`;
+  }
+  $('zeit').onclick = e => { const b = e.target.closest('button'); if (b) { S.zeit = b.dataset.v; male() } };
+  $('arten').onclick = e => { const b = e.target.closest('button'); if (b) { S.art = b.dataset.v; male() } };
+  async function lade() {
+    try { S.d = await fetch(URL, { cache: 'no-store' }).then(r => r.json()); male() }
+    catch (e) { $('linien').innerHTML = '<p class="leer">Die Rangliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.</p>' }
+  }
+  lade(); setInterval(lade, 5 * 60 * 1000);
+})();
+</script>
+<script src="zaehler.js" defer></script>
+</body>
+</html>

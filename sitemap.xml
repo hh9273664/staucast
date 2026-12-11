@@ -4,4 +4,5 @@
   <url><loc>https://staucast.de/route.html</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
   <url><loc>https://staucast.de/heatmap.html</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://staucast.de/bahn.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://staucast.de/rangliste.html</loc><changefreq>hourly</changefreq><priority>0.8</priority></url>
 </urlset>

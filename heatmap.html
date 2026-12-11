@@ -115,13 +115,13 @@ details.opt>summary{cursor:pointer;font:600 13px Archivo,system-ui;min-height:38
 details.opt>summary::-webkit-details-marker{display:none}
 details.opt>summary::before{content:'▸';color:var(--mute);font-size:11px}details.opt[open]>summary::before{content:'▾'}
 details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font-size:12px;text-align:right}
-.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1 1 auto;white-space:nowrap;text-align:center;padding:6px 3px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel">
- <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html" aria-current="page">Heatmap</a><a href="bahn.html">Bahn</a></nav>
+ <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html" aria-current="page">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html">Rangliste</a></nav>
   <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Wo <span id="hmName">Hamburg</span> Zeit verliert</h1>
  <div class="hm-ort" id="hmOrt" hidden></div>
  <div id="stadtTeil" hidden></div>

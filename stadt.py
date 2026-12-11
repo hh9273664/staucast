@@ -189,7 +189,7 @@ def seite(stadt, info, d, alle):
 </head>
 <body>
 <main>
-<nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Bahn</a></nav>
+<nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Bahn</a><a href="/rangliste.html">Rangliste</a></nav>
 <h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Zugverspätungen in {e(stadt)} heute</h1>
 <p class="sub">Bus, Bahn und Wetter live</p>
 <p class="lead">Wie pünktlich Busse, Straßenbahnen, U- und S-Bahnen in {e(stadt)} gerade sind, die Abfahrten am {e(stopname)} in Echtzeit, Wetter und amtliche Warnungen – und wie stark Regen, Schnee und Sturm die Züge hier bremsen.</p>
@@ -234,7 +234,7 @@ def main():
 <meta name="description" content="Abfahrten mit Verspätungen in Echtzeit, Wetter und Pünktlichkeit bei Regen, Schnee und Sturm für {len(alle)} Städte in Deutschland.">
 <link rel="canonical" href="{SITE}/stadt/"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/modus.js"></script><link rel="stylesheet" href="/vendor/fonts/archivo.css"><link rel="stylesheet" href="/legal.css"><link rel="stylesheet" href="/stadt.css"></head>
-<body><main><nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Bahn</a></nav>
+<body><main><nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Bahn</a><a href="/rangliste.html">Rangliste</a></nav>
 <h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Zugverspätungen und Wetter in deutschen Städten</h1><p class="lead">Abfahrten am Hauptbahnhof in Echtzeit, Wetter und wie pünktlich die Züge bei Regen, Schnee und Sturm sind.</p>
 <ul class="spalten">{liste}</ul>
 <p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></p></main>

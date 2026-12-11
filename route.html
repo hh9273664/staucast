@@ -74,13 +74,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
 [hidden]{display:none!important}
 @media(max-width:600px){.panel{top:auto;bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:14px 14px 0 0;max-height:60%}}
-.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1 1 auto;white-space:nowrap;text-align:center;padding:6px 3px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel">
- <nav class="pnav" aria-label="Seiten"><a href="route.html" aria-current="page">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a></nav>
+ <nav class="pnav" aria-label="Seiten"><a href="route.html" aria-current="page">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html">Rangliste</a></nav>
   <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Route bei jedem Wetter</h1>
  <p class="sub">Bahn, Bus, Rad oder Auto – was ist bei diesem Wetter schneller?</p>
  <label class="f" for="qA">Von</label>
