@@ -97,7 +97,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <button class="go" id="go" disabled>Routen vergleichen</button>
  <div id="wxBox"></div>
  <div id="res"></div>
- <p class="warn nur-experte" id="note">Grundlage: Fahrpläne und Echtzeit von Transitous, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
+ <p class="warn nur-experte" id="note">Grundlage: Fahrpläne und Echtzeit von DELFI über den eigenen Fahrplan-Server, Wettervorhersage des DWD und die eigene Aufzeichnung von Verspätungen und Stau. Die Aufzeichnung läuft seit Dezember 2026; je länger sie läuft, desto genauer werden die Angaben für Regen, Schnee und Hitze.</p>
  <details class="src"><summary>Was ist Staucast?</summary><p>Gib Start und Ziel ein, in Hamburg oder irgendwo in Deutschland, und vergleiche Bahn und Bus, Fahrrad und Auto. Staucast rechnet mit der Wettervorhersage und mit Verspätungen und Staus, die wir selbst in Hamburg gemessen haben – so siehst du, ob sich bei Regen oder Schnee ein anderes Verkehrsmittel lohnt.</p><p>Mehr: <a href="./">Live-Karte mit allen Bussen und Bahnen</a> und <a href="heatmap.html">Heatmap der Verspätungen und Staus</a>.</p></details>
  <details class="src"><summary>Quellen und Lizenzen</summary><ul>
   <li>Bus, Bahn, Rad- und Auto-Route, Ortssuche: eigener <a href="https://github.com/motis-project/motis" target="_blank" rel="noopener">MOTIS</a>-Server; Fahrplandaten <a href="https://www.opendata-oepnv.de" target="_blank" rel="noopener">DELFI e.V.</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), Echtzeit DELFI über <a href="https://mobilithek.info" target="_blank" rel="noopener">Mobilithek</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Wege und Adressen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)</li>
@@ -242,7 +242,7 @@ async function crashesAlong(pts){
 function rwAlong(leg){const R=D?.roadworks;if(!R?.items?.length||!leg.legGeometry)return[];const pts=decode(leg.legGeometry.points,leg.legGeometry.precision||7);
  return R.items.filter(x=>pts.some(p=>Math.abs(p[0]-x.ll[0])<.0012&&Math.abs(p[1]-x.ll[1])<.002&&distM(p,x.ll)<80)).map(x=>({...x,own:x.lines.includes(leg.routeShortName),extra:Math.max(0,x.loss-R.far)})).sort((a,b)=>b.extra-a.extra)}
 
-// ---------- Bus und Bahn. Transitous kennt Hamburgs Busse und U-Bahnen nur wenige Tage im Voraus, danach
+// ---------- Bus und Bahn. Der Fahrplan kennt Hamburgs Busse und U-Bahnen nur wenige Tage im Voraus, danach
 // fehlen sie (S-Bahn und Fernzüge reichen weiter). Liegt die Fahrt weiter weg, zusätzlich denselben Wochentag
 // zur selben Uhrzeit in der Vergangenheit abfragen und dessen Fahrplan auf das gewünschte Datum verschieben.
 const LOCAL=new Set(['BUS','SUBWAY','TRAM','FERRY','COACH']);
@@ -272,7 +272,7 @@ async function forecast(lat,lon,t){
  return w?{p:w.precipitation||0,cond:w.condition,temp:w.temperature,wind:w.wind_speed,kind:wxKind(w.precipitation,w.condition,w.temperature)}:null}
 const COND={dry:'trocken',fog:'Nebel',rain:'Regen',sleet:'Schneeregen',snow:'Schnee',hail:'Hagel',thunderstorm:'Gewitter'};
 
-// ---------- Autoroute (Transitous). Liegt Start oder Ziel mitten in einem Bahnhof oder einer Fußgängerzone,
+// ---------- Autoroute (eigener MOTIS-Server). Liegt Start oder Ziel mitten in einem Bahnhof oder einer Fußgängerzone,
 // findet der Dienst keine Straße; dann Start bzw. Ziel um gut 100 m verschieben und nochmal fragen.
 async function carRoute(A,B,iso){
  // Höchstzeit nach Entfernung (Luftlinie mit 30 km/h + 30 min): sonst sucht der Server bei einem Fehlschlag ganz Deutschland ab

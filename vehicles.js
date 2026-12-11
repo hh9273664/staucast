@@ -1,4 +1,4 @@
-// Live-Fahrzeuge (Transitous) für eine Leaflet-Karte: Züge mit Wagen, Busse/Fähren als Linien-Schild.
+// Live-Fahrzeuge (eigener MOTIS-Server) für eine Leaflet-Karte: Züge mit Wagen, Busse/Fähren als Linien-Schild.
 // Benutzt von index.html (Live-Karte) und heatmap.html.
 // const v = HHVehicles(map, {dark, filter:s=>bool, markLate:()=>bool, onCounts:(cnt,lateN)=>{}, onStatus:(text,err)=>{}});
 window.HHVehicles = function (map, o = {}) {
@@ -59,7 +59,7 @@ window.HHVehicles = function (map, o = {}) {
     try {
       const r = await fetch(`${TR}/map/trips?${q}`); if (!r.ok) throw new Error(r.status);
       const d = await r.json();
-      // Zusatzfahrten ohne Linienangabe (Transitous liefert dann routeShortName "?") weglassen
+      // Zusatzfahrten ohne Linienangabe (der Server liefert dann routeShortName "?") weglassen
       const known = x => { const l = String(x.trips?.[0]?.routeShortName || '').trim(); return l && l !== '?' };
       // Geisterfahrten weglassen: Echtzeit, die eine Fahrt über 60 min später oder über 15 min früher zeigt, ist fast immer
       // eine falsche Zuordnung (der echte Bus fährt dann zusätzlich als eigene Fahrt)

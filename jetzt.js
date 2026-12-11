@@ -1,5 +1,5 @@
 // "Hamburg jetzt": schwebender Kasten auf der Live-Karte. Wie läuft es gerade in Hamburg, um mich, um einen Ort oder in Deutschland?
-// Bus und Bahn (Transitous, ganz Hamburg), Straße (Verkehrslage der Stadt), Wetter (DWD über Bright Sky),
+// Bus und Bahn (eigener MOTIS-Server), Straße (Verkehrslage der Stadt), Wetter (DWD über Bright Sky),
 // Fußball heute (OpenLigaDB). Vergleich mit "üblich" aus der eigenen Auswertung (data/heatmap.json).
 //   HHJetzt(el, {catOf, badge, onLate(), onLine(line), onTraffic(), onPlace(ll)})
 window.HHJetzt = function (el, o) {
@@ -107,12 +107,37 @@ window.HHJetzt = function (el, o) {
 
   // ---- Straße: Zahl der Abschnitte je Zustand (die Stadt-API zählt mit, daher nur je 1 Datensatz holen)
   async function road() {
+    if (!hhArt()) {
+      // andere Städte: offene Verkehrsdaten der Stadt über den eigenen Server, Abschnitte im Umkreis
+      if (A.m === 'de' || !window.staucastStadtverkehr) return { skip: true };
+      const sv = await window.staucastStadtverkehr(), um = mitte(), weit = Math.max(8, A.r);
+      for (const s of Object.values(sv?.staedte || {})) {
+        const ab = s.abschnitte.filter(a => a.g.some(p => abstand(um, p) < weit));
+        if (ab.length < 5) continue;
+        const z = k => ab.filter(a => a.k === k).length;
+        return { share: (z('dicht') + z('zäh') + z('gestaut')) / ab.length, heavy: (z('zäh') + z('gestaut')) / ab.length, n: ab.length, stadt: s.name, quelle: s.quelle, t: new Date(s.stand) };
+      }
+      return { skip: true };
+    }
     const get = async k => { const r = await fetch(`${VL}?f=json&limit=1&skipGeometry=true${k ? '&zustandsklasse=' + encodeURIComponent(k) : ''}`); if (!r.ok) throw new Error(r.status); return r.json() };
     // Gesamtzahl mitzählen: die Stadt liefert Abschnitte teils doppelt, daher Anteile statt Stückzahlen
     const [all, di, za, ge] = await Promise.all(['', 'dicht', 'zäh', 'gestaut'].map(get));
     const ts = di.features?.[0]?.properties?.zeitstempel, n = all.numberMatched || 0;
     if (!n) throw new Error('leer');
     return { share: ((di.numberMatched || 0) + (za.numberMatched || 0) + (ge.numberMatched || 0)) / n, heavy: ((za.numberMatched || 0) + (ge.numberMatched || 0)) / n, t: ts ? new Date(ts) : null };
+  }
+
+  // ---- Baustellen anderer Städte (offene Daten, über den eigenen Server)
+  async function baustellen() {
+    if (hhArt() || A.m === 'de' || !window.staucastBaustellen) return null;
+    const d = await window.staucastBaustellen(), um = mitte(), weit = Math.max(5, A.r);
+    for (const s of Object.values(d?.staedte || {})) {
+      const bs = s.baustellen.filter(x => abstand(um, x.p) < weit);
+      if (!bs.length) continue;
+      const voll = bs.filter(x => x.voll);
+      return { n: bs.length, voll: voll.length, top: voll.slice(0, 3), weit, quelle: s.quelle };
+    }
+    return null;
   }
 
   // ---- Wetter jetzt und in den nächsten Stunden
@@ -241,15 +266,15 @@ window.HHJetzt = function (el, o) {
       h += row('tr', '🚌', 'Bus und Bahn', tr.late ? `${pc(share)} zu spät` : 'alle pünktlich', tone, d, 'late');
     }
     // Straße (Verkehrslage gibt es nur für Hamburg)
-    const rd = hhArt() ? S.rd : { skip: true };
+    const rd = S.rd;
     if (rd && rd.skip) {}
     else if (!rd) h += row('rd', '🚗', 'Straße', 'lädt …', 'none');
     else if (rd.err) h += row('rd', '🚗', 'Straße', 'nicht erreichbar', 'none');
     else {
-      const us = usualShare(c), ratio = us ? rd.share / us : null;
+      const us = rd.stadt ? null : usualShare(c), ratio = us ? rd.share / us : null;
       const value = `${pc(rd.share)} Stau` + (ratio == null ? '' : ratio > 1.15 ? ' ↑' : ratio < .87 ? ' ↓' : '');
       const tone = ratio == null ? 'mid' : ratio > 1.15 ? 'bad' : ratio < .87 ? 'ok' : 'mid';
-      let d = `Anteil der Straßen mit dichtem Verkehr oder Stau, davon ${pc1(rd.heavy)} zäh oder gestaut.` + (us ? ` Sonst um diese Zeit ${pc(us)}${ratio > 1.15 ? ', also mehr' : ratio < .87 ? ', also weniger' : ''}.` : '');
+      let d = (rd.stadt ? `${rd.n} gemessene Abschnitte der Hauptstraßen in ${esc(rd.stadt)}, davon ${pc1(rd.heavy)} zäh oder gestaut. <span style="opacity:.7">Quelle: ${esc(rd.quelle)}</span>` : `Anteil der Straßen mit dichtem Verkehr oder Stau, davon ${pc1(rd.heavy)} zäh oder gestaut.`) + (us ? ` Sonst um diese Zeit ${pc(us)}${ratio > 1.15 ? ', also mehr' : ratio < .87 ? ', also weniger' : ''}.` : '');
       h += row('rd', '🚗', 'Straße', value, tone, d, 'traffic');
     }
     // Autobahn: Staus und Sperrungen in der Nähe (Autobahn GmbH, über den eigenen Server)
@@ -268,6 +293,13 @@ window.HHJetzt = function (el, o) {
         : nah.slice(0, 3).map(m => `<b>${esc(m.road)}</b> ${esc(m.titel)}${m.richtung ? ` (${esc(m.richtung)})` : ''}: ${ART[m.art]}${m.verlust ? `, <b>+${m.verlust} min</b>` : ''}`).join('<br>')
           + (nah.length > 3 ? `<br>und ${nah.length - 3} weitere.` : '') + (A.m === 'de' ? '' : ` <span style="opacity:.7">Umkreis ${weit} km.</span>`));
       h += row('ab', '🛣️', 'Autobahn', value, tone, d, 'autobahn');
+    }
+    // Baustellen in der Stadt (andere Städte; Hamburg hat eigene Ebene)
+    const sb = S.sb;
+    if (sb && sb.n) {
+      const tone = sb.voll >= 5 ? 'bad' : sb.voll ? 'mid' : 'ok';
+      const d = `${sb.voll ? `${sb.voll} mit Vollsperrung, z. B. ` + sb.top.map(x => `<b>${esc(x.titel)}</b>`).join(', ') + '. ' : ''}Umkreis ${sb.weit} km. <span style="opacity:.7">Quelle: ${esc(sb.quelle)}</span>`;
+      h += row('sb', '🚧', 'Baustellen', `${sb.n} im Umkreis`, tone, d, 'baustellen');
     }
     // Fußball heute
     for (const e of hhArt() ? S.ev || [] : []) {
@@ -291,7 +323,7 @@ window.HHJetzt = function (el, o) {
     el.querySelector('.j-rad').hidden = !(A.m === 'ich' || A.m === 'ort');
   }
   // erst die Karte zum Gebiet bewegen, dann laden (das Wetter für Deutschland gilt der Kartenmitte)
-  function neu(still) { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name, still }); S.tr = null; if (hhArt() && !S.rd) run('rd', road); render(); run('tr', transit); run('wx', weather) }
+  function neu(still) { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name, still }); S.tr = null; S.rd = null; S.sb = null; run('rd', road); run('sb', baustellen); render(); run('tr', transit); run('wx', weather) }
   function ichHolen() {
     if (!navigator.geolocation) { A.c = null; neu(); return }
     S.tr = null; render();
@@ -332,6 +364,7 @@ window.HHJetzt = function (el, o) {
     if (a === 'late') o.onLate && o.onLate();
     else if (a === 'traffic') o.onTraffic && o.onTraffic();
     else if (a === 'autobahn') o.onAutobahn && o.onAutobahn();
+    else if (a === 'baustellen') o.onBaustellen && o.onBaustellen();
     else if (a === 'ev') { const ev = (S.ev || [])[0]; ev && o.onPlace && o.onPlace(ev.ll) }
   });
 
@@ -340,7 +373,7 @@ window.HHJetzt = function (el, o) {
   hP.then(render);
   window.addEventListener('staucast:autobahn', () => render());
   if (A.m === 'ich') ichHolen(); else run('tr', transit);
-  run('rd', road); run('wx', weather); run('ev', events);
+  run('rd', road); run('wx', weather); run('ev', events); run('sb', baustellen);
   if (A.m !== 'hh') setTimeout(() => o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name }), 0);
   setInterval(() => visible() && run('tr', transit), 3 * 60e3);
   setInterval(() => visible() && run('rd', road), 5 * 60e3);
