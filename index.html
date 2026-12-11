@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stau &amp; HVV-Verspätungen in Hamburg live | Staucast</title>
-<meta name="description" content="Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.">
+<title>Stau &amp; Verspätungen live in Deutschland: Bus, Bahn, Autobahn | Staucast</title>
+<meta name="description" content="Live-Karte für ganz Deutschland: Busse und Bahnen in Echtzeit mit Verspätungen, Stau auf Autobahnen und in Städten, Baustellen und Wetter – kostenlos und ohne Anmeldung.">
 <link rel="canonical" href="https://staucast.de/">
 <meta name="theme-color" content="#0e1116">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,15 +12,15 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Staucast">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="Stau &amp; HVV-Verspätungen in Hamburg live">
-<meta property="og:description" content="Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.">
+<meta property="og:title" content="Stau &amp; Verspätungen live in Deutschland">
+<meta property="og:description" content="Live-Karte für ganz Deutschland: Busse und Bahnen in Echtzeit mit Verspätungen, Stau auf Autobahnen und in Städten, Baustellen und Wetter – kostenlos und ohne Anmeldung.">
 <meta property="og:url" content="https://staucast.de/">
 <meta property="og:image" content="https://staucast.de/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://staucast.de/#website", "url": "https://staucast.de/", "name": "Staucast", "inLanguage": "de"}, {"@type": "WebApplication", "name": "Staucast", "url": "https://staucast.de/", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": "Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.", "inLanguage": "de", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "areaServed": {"@type": "City", "name": "Hamburg"}, "image": "https://staucast.de/og.png"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://staucast.de/#website", "url": "https://staucast.de/", "name": "Staucast", "inLanguage": "de"}, {"@type": "WebApplication", "name": "Staucast", "url": "https://staucast.de/", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": "Live-Karte für ganz Deutschland: Busse und Bahnen in Echtzeit mit Verspätungen, Stau auf Autobahnen und in Städten, Baustellen und Wetter – kostenlos und ohne Anmeldung.", "inLanguage": "de", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "areaServed": {"@type": "City", "name": "Hamburg"}, "image": "https://staucast.de/og.png"}]}</script>
 <script>{const l=new URLSearchParams(location.search).get('linie');if(l)try{localStorage.setItem('staucast.gebiet',JSON.stringify({m:'hh'}))}catch(e){}}</script>
 <script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -429,7 +429,8 @@ function gebietUI(a){const hh=a.m==='hh'||(a.m!=='de'&&inHHc(a.c));
  document.querySelector('.hh-hinweis').hidden=hh;
  const n=a.m==='hh'?'Hamburg':a.m==='de'?'ganz Deutschland':a.m==='ich'?'deiner Nähe':a.name;
  document.querySelector('.panel .sub').textContent=hh?'Busse, Bahnen und Straßen in Hamburg, live':`Busse und Bahnen in ${n}, live`;
- $('map').setAttribute('aria-label','Karte '+(hh?'Hamburg':n))}
+ $('map').setAttribute('aria-label','Karte '+(hh?'Hamburg':n));
+ document.title=`Stau & Verspätungen ${a.m==='de'?'in Deutschland':a.m==='ich'?'in deiner Nähe':'in '+(hh?'Hamburg':n)} live | Staucast`}
 const onArea=a=>{areaLayer.clearLayers();gebietUI(a);
  if(a.still){if(a.c&&a.m!=='hh'&&a.m!=='de')L.circle(a.c,{radius:a.r*1000,color:'#2f81f7',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(areaLayer);return}
  if(a.m==='hh')map.setView([53.5511,9.9937],12);
