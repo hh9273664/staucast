@@ -202,7 +202,7 @@ function wxSeg(){const g=D.gesamt[st.art]||{};const have=ORDER.filter(w=>(g[w]?.
 
 function facts(){
  const amp=(p,g,y)=>p>=g?'g':p>=y?'y':'r';
- const card=(k,ic,val,txt,lv,title,act)=>`<button data-act="${act}" title="${esc(title)}" aria-pressed="${act==='art:'+st.art}"><span class="f-k"><span class="f-i">${ic}</span>${k}</span><b><i class="amp ${lv}"></i>${val}</b><span class="f-s">${txt}</span></button>`;
+ const card=(k,ic,val,txt,lv,title,act)=>`<button data-act="${act}" title="${esc(title)}" aria-pressed="${act==='art:'+st.art||act==='wx:'+st.wx}"><span class="f-k"><span class="f-i">${ic}</span>${k}</span><b><i class="amp ${lv}"></i>${val}</b><span class="f-s">${txt}</span></button>`;
  let h='';for(const a of ['F','R','S']){const x=D.gesamt[a]?.alle;if(!x)continue;const p=100-late(x);
   h+=card(ART[a],AI[a],fmt(p)+' %','pünktlich',amp(p,a==='F'?80:90,a==='F'?65:80),`${fmt(p,1)} % der Halte unter 6 min Verspätung, ${fmt(canc(x),1)} % fallen aus`,'art:'+a)}
  // stärkster Wetter-Effekt beim gewählten Zug: Ausfälle bei Sturm oder Verspätung bei Regen
@@ -210,7 +210,7 @@ function facts(){
  if(t&&w&&w[0]>=300&&canc(t)>0){const f=canc(w)/canc(t);h+=card('Sturm','🌪️',fmt(f,1).replace(',0','')+'×','so viele Ausfälle',f>=2?'r':f>=1.3?'y':'g',`${ART[st.art]}: ${fmt(canc(w),1)} % Ausfälle bei Sturm, ${fmt(canc(t),1)} % bei trockenem Wetter`,'wx:w')}
  else if(t&&n){const d=late(n)-late(t);h+=card('Regen','🌧️',(d>=0?'+':'')+fmt(d,1)+' Pkt.','mehr zu spät',d>=5?'r':d>=2?'y':'g','','wx:n')}
  $('facts').innerHTML=h}
-$('facts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[k,v]=b.dataset.act.split(':');st[k]=v;if(k==='art')st.wx='alle';draw()});
+$('facts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[k,v]=b.dataset.act.split(':');st[k]=k==='wx'&&st.wx===v?'alle':v;if(k==='art')st.wx='alle';draw()});
 
 function bars(el,rows,fmtv){const mx=Math.max(...rows.map(r=>r.v||0),1);
  el.innerHTML=rows.map(r=>`<div class="cr${r.sel?' sel':''}" ${r.w?`data-w="${r.w}"`:''} title="${esc(r.t||'')}"><span>${r.l}</span><i class="${r.c||''}" style="width:${Math.max(2,r.v/mx*100)}%"></i><b>${fmtv(r.v)}</b>${r.s?`<small>${r.s}</small>`:''}</div>`).join('')}
