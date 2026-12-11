@@ -148,7 +148,7 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <p class="lab">Nach Tageszeit (zu spät, alle Wetter)</p>
   <div class="wxrows" id="trows"></div>
  </div>
- <div class="leg" id="leg"></div>
+ <div class="leg" id="leg"></div><p class="lab" id="legGrau" style="margin:0 0 6px;font-size:12px" hidden></p>
  <p class="lab" id="topLab"></p>
  <ol class="top kurz" id="top"></ol>
  <p class="lab">Die schlimmsten Tage</p>
@@ -254,6 +254,11 @@ function mapDraw(){layer.clearLayers();marks=[];
  for(const o of vals){const p=late(o.r.x);
   const m=L.circleMarker([o.s[1],o.s[2]],{radius:2.5+Math.sqrt(o.r.x[0]/mx)*9,color:dark?'#0e1116':'#fff',weight:.6,fillColor:color(p,lo,hi),fillOpacity:.88}).bindPopup(()=>popup(o.s)).addTo(layer);
   marks.push({s:o.s,m,p,x:o.r.x})}
+ // Bahnhöfe, an denen dieses Wetter bisher zu selten war: grau statt weg, damit ganz Deutschland zu sehen bleibt
+ const grau=st.wx==='alle'?[]:D.bahnhoefe.filter(s=>s[3][st.art]?.alle&&!stationVal(s));
+ for(const s of grau)L.circleMarker([s[1],s[2]],{radius:2,color:'#7f8791',weight:0,fillColor:'#7f8791',fillOpacity:.45}).bindPopup(()=>popup(s)+`<p style="margin:6px 0 0;color:#7f8791;font-size:12px">${WXN[st.wx]} gab es hier bisher zu selten für einen Wert.</p>`).addTo(layer).bringToBack();
+ const lg=$('legGrau');lg.hidden=!grau.length;
+ if(grau.length)lg.innerHTML=`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#7f8791;opacity:.6;vertical-align:0"></span> grau: ${fmt(grau.length)} Bahnhöfe, an denen es bisher zu selten ${WXN[st.wx]==='trocken'?'trocken':WXN[st.wx]} gab (unter ${st.art==='F'?60:200} Halte). Das Wetter kommt vom nächstgelegenen von 40 Messorten des DWD.`;
  return vals}
 
 function topList(vals){const w=st.wx==='alle'?null:st.wx;let items;

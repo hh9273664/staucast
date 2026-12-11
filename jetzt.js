@@ -6,6 +6,10 @@ window.HHJetzt = function (el, o) {
   const TR = 'https://motis.staucast.de/api/v1';
   const VL = 'https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items';
   const BS = 'https://api.brightsky.dev';
+  // Deutschland: Messung des eigenen Servers in 40 Städten (alle 5 Minuten, alle Verkehrsmittel, mit Wetter je Stadt)
+  const RL = location.hostname === 'localhost' ? 'data/hm-test/rangliste.json' : 'https://motis.staucast.de/daten/rangliste.json';
+  let rlP = null, rlT = 0;
+  const rangliste = () => { if (!rlP || Date.now() - rlT > 120e3) { rlT = Date.now(); rlP = fetch(RL, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json() }).catch(e => { rlP = null; throw e }) } return rlP };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hm = d => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const num = n => Number(n).toLocaleString('de-DE');
@@ -53,7 +57,7 @@ window.HHJetzt = function (el, o) {
   }
   const hhArt = () => A.m === 'hh' || (A.m !== 'de' && inHH(A.c));
   const gebietName = () => A.m === 'hh' ? 'Hamburg' : A.m === 'de' ? 'Deutschland' : A.m === 'ich' ? `Um dich, ${A.r} km` : `${A.name}, ${A.r} km`;
-  const gebietIn = () => A.m === 'hh' ? 'in Hamburg' : A.m === 'de' ? 'in Deutschland (Züge und S-Bahnen)' : `im Umkreis von ${A.r} km${A.m === 'ich' ? ' um dich' : ' um ' + esc(A.name)}`;
+  const gebietIn = () => A.m === 'hh' ? 'in Hamburg' : A.m === 'de' ? 'in 40 deutschen Städten' : `im Umkreis von ${A.r} km${A.m === 'ich' ? ' um dich' : ' um ' + esc(A.name)}`;
   const mitte = () => A.m === 'hh' ? HH : A.m === 'de' ? (o.center ? o.center() : HH) : (A.c || HH);
   function abstand(a, b) { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r; return Math.sqrt(x * x + y * y) * 6371 }
 
@@ -61,6 +65,14 @@ window.HHJetzt = function (el, o) {
   async function transit() {
     const now = Date.now();
     if (A.m === 'ich' && !A.c) throw new Error('kein Standort');
+    if (A.m === 'de') {
+      const d = await rangliste(), st = d.jetzt?.staedte || [];
+      let n = 0, late = 0, sum = 0;
+      for (const s of st) { n += s.n; late += Math.round(s.n * s.spaet); sum += s.n * s.schnitt }
+      if (!n) throw new Error('leer');
+      const worst = (d.jetzt?.linien || []).slice(0, 4).map(x => ({ line: x.linie, k: { Bus: 'B', 'Straßenbahn': 'T', 'U-Bahn': 'U', 'S-Bahn': 'S', 'Fähre': 'F' }[x.art] || 'R', col: null, n: 1, d: x.schnitt, stadt: x.stadt }));
+      return { n, late, avg: sum / n, worst, de: st.length, t: new Date(d.stand) };
+    }
     let zoom = 10, min = '53.39,9.73', max = '53.74,10.33', rad = null;
     if (A.m === 'de') { zoom = 8; min = '47.2,5.8'; max = '55.1,15.1' }
     else if (A.m !== 'hh') {
@@ -112,7 +124,20 @@ window.HHJetzt = function (el, o) {
       return a ? a.name : 'Kartenmitte';
     } catch (e) { return 'Kartenmitte' }
   }
+  // Deutschland: Durchschnitt aus den 40 Städten (Bright Sky, vom eigenen Server alle 30 Minuten geholt)
+  async function weatherDE() {
+    const d = await rangliste(), W = Object.values(d.wetter || {}).filter(w => w.jetzt);
+    if (!W.length) throw new Error('leer');
+    const zahl = {}; for (const w of W) zahl[w.jetzt] = (zahl[w.jetzt] || 0) + 1;
+    const T = W.map(w => w.temp).filter(x => x != null), temp = T.length ? T.reduce((a, b) => a + b, 0) / T.length : null;
+    const kind = Object.entries(zahl).sort((a, b) => b[1] - a[1])[0][0], nass = (zahl.nass || 0) + (zahl.schnee || 0);
+    const icons = {}; for (const w of W) if (w.icon) icons[w.icon] = (icons[w.icon] || 0) + 1;
+    const frost = W.filter(w => w.temp != null && w.temp <= 1).length, glattN = W.filter(w => w.temp != null && w.temp <= 1 && (w.jetzt === 'nass' || w.jetzt === 'schnee')).length;
+    return { de: true, n: W.length, zahl, kind, temp, tmin: T.length ? Math.min(...T) : null, tmax: T.length ? Math.max(...T) : null, wetNow: nass > W.length / 2, next: [], warn: [], frost, glattN,
+      icon: Object.entries(icons).sort((a, b) => b[1] - a[1])[0]?.[0], ort: `Ø ${W.length} Städte` };
+  }
   async function weather() {
+    if (A.m === 'de') return weatherDE();
     const now = new Date(), tomorrow = new Date(now.getTime() + 864e5);
     // Ort auf etwa 1 km runden: Bright Sky erfährt nie den genauen Standort
     const m = mitte(), lat = m[0].toFixed(2), lon = m[1].toFixed(2);
@@ -161,6 +186,16 @@ window.HHJetzt = function (el, o) {
     if (!w) return row('wx', '🌤', 'Wetter', 'lädt …', 'none');
     if (w.err) return row('wx', '🌤', 'Wetter', 'nicht erreichbar', 'none');
     const ic = WXI[w.icon] || (w.kind === 'schnee' ? '❄️' : w.kind === 'nass' ? '🌧' : '🌤');
+    if (w.de) {
+      const z = w.zahl, teile = [['nass', 'Regen'], ['schnee', 'Schnee'], ['trocken', 'trocken'], ['hitze', 'Hitze']].filter(([k]) => z[k]).map(([k, n]) => `${n} in ${z[k]}`);
+      const dd = `Durchschnitt aus ${w.n} Städten: ${teile.join(', ')} ${w.n === 1 ? 'Stadt' : 'Städten'}.` + (w.tmin != null ? ` Zwischen ${Math.round(w.tmin)} und ${Math.round(w.tmax)} °C.` : '');
+      const tone = w.kind === 'trocken' ? 'ok' : w.kind === 'schnee' ? 'bad' : 'mid';
+      const sw = w.glattN || w.frost ? row('sw', '🛣', 'Straßenwetter', w.glattN ? `Glätte in ${w.glattN} ${w.glattN === 1 ? 'Stadt' : 'Städten'}` : `Frost in ${w.frost} ${w.frost === 1 ? 'Stadt' : 'Städten'}`, w.glattN ? 'bad' : 'mid',
+        w.glattN ? 'Nass bei 1 °C oder kälter: Brücken und Radwege zuerst glatt (Schätzung). Amtliche Warnungen siehst du, wenn du eine Stadt wählst.' : 'Um 0 °C, aber gerade trocken.', '') : '';
+      return `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
+        `<span class="j-wt"><b>${w.temp != null ? 'Ø ' + Math.round(w.temp) + ' °C' : ''}</b><span>${WXN[w.kind]} · ${esc(w.ort)}</span></span>` +
+        `<button type="button" class="j-radar${o.radarOn && o.radarOn() ? ' an' : ''}" title="Regenradar auf der Karte">Radar</button></div><div class="j-d">${dd}</div></div>` + sw;
+    }
     let d = w.change ? (w.wetNow ? `${w.kind === 'schnee' ? 'Schnee' : 'Regen'} bis etwa ${hm(w.change.t)} Uhr.` : `Ab etwa ${hm(w.change.t)} Uhr ${w.change.kind === 'schnee' ? 'Schnee oder Glätte' : 'Regen'}.`)
       : w.wetNow ? 'Bleibt nass.' : 'Bleibt trocken.';
     if (w.wind != null && w.wind >= 50) d += ` Böen bis ${Math.round(w.wind)} km/h.`;
@@ -199,8 +234,10 @@ window.HHJetzt = function (el, o) {
     else {
       const share = tr.n ? tr.late / tr.n : 0, us = usualLate(c);
       const tone = share < .1 ? 'ok' : share < .2 ? 'mid' : 'bad';
-      let d = `${num(tr.late)} von ${num(tr.n)} Fahrten ab 3 min zu spät` + (tr.late ? `, im Schnitt ${Math.round(tr.avg)} min` : '') + (us != null && A.m === 'hh' ? `. Sonst um diese Zeit ${pc(us)}.` : '.');
-      if (tr.worst.length) d += `<div class="j-lines">Am spätesten: ${tr.worst.map(p => `<button type="button" class="j-line" data-line="${esc(p.line)}" title="Linie ${esc(p.line)} auf der Karte zeigen">${o.badge(p.line, p.k, p.col)} +${Math.round(p.d / p.n)}</button>`).join('')}</div>`;
+      let d = tr.de ? `${num(tr.late)} von ${num(tr.n)} Fahrten in ${tr.de} Städten ab 3 min zu spät, im Schnitt ${tr.avg.toLocaleString('de-DE', { maximumFractionDigits: 1 })} min Verspätung je Fahrt. Busse, Straßenbahnen, U- und S-Bahnen, gemessen alle 5 Minuten. <a href="rangliste.html">Zur Rangliste</a>`
+        : `${num(tr.late)} von ${num(tr.n)} Fahrten ab 3 min zu spät` + (tr.late ? `, im Schnitt ${Math.round(tr.avg)} min` : '') + (us != null && A.m === 'hh' ? `. Sonst um diese Zeit ${pc(us)}.` : '.');
+      if (tr.de && tr.worst.length) d += `<div class="j-lines">Am spätesten: ${tr.worst.map(p => `<span class="j-line" style="cursor:default">${o.badge(p.line, p.k, p.col)} ${esc(p.stadt)} +${Math.round(p.d)}</span>`).join(' ')}</div>`;
+      else if (tr.worst.length) d += `<div class="j-lines">Am spätesten: ${tr.worst.map(p => `<button type="button" class="j-line" data-line="${esc(p.line)}" title="Linie ${esc(p.line)} auf der Karte zeigen">${o.badge(p.line, p.k, p.col)} +${Math.round(p.d / p.n)}</button>`).join('')}</div>`;
       h += row('tr', '🚌', 'Bus und Bahn', tr.late ? `${pc(share)} zu spät` : 'alle pünktlich', tone, d, 'late');
     }
     // Straße (Verkehrslage gibt es nur für Hamburg)
@@ -216,7 +253,7 @@ window.HHJetzt = function (el, o) {
       h += row('rd', '🚗', 'Straße', value, tone, d, 'traffic');
     }
     // Autobahn: Staus und Sperrungen in der Nähe (Autobahn GmbH, über den eigenen Server)
-    const AB = window.staucastAutobahn;
+    const AB = window.staucastAutobahn; let d0;
     if (AB && AB.meldungen) {
       const um = A.m === 'de' ? null : mitte(), weit = Math.max(25, A.r * 2);
       const nah = AB.meldungen.filter(m => m.art !== 'meldung' && (!um || m.g.some(p => abstand(um, p) < weit)));
@@ -224,9 +261,12 @@ window.HHJetzt = function (el, o) {
       const value = !nah.length ? 'frei' : st.length ? `${st.length} ${st.length === 1 ? 'Stau' : 'Staus'}` : `${nah.length}× stockend`;
       const tone = !nah.length ? 'ok' : maxV >= 15 || st.length >= 3 ? 'bad' : 'mid';
       const ART = { stau: 'Stau', stockend: 'stockend', gesperrt: 'gesperrt' };
-      let d = !nah.length ? (A.m === 'de' ? 'Gerade keine Staus auf den Autobahnen gemeldet.' : `Im Umkreis von ${weit} km gerade keine Staus gemeldet.`)
+      const zz = a => nah.filter(m => m.art === a).length;
+      if (A.m === 'de' && nah.length) d0 = `Auf allen Autobahnen: ${[[zz('stau'), 'Staus'], [zz('stockend'), '× stockend'], [zz('gesperrt'), ' Sperrungen']].filter(x => x[0]).map(x => x[0] + (x[1].startsWith('×') ? '' : ' ') + x[1].trim()).join(', ')}. Am längsten:<br>`;
+      else d0 = '';
+      let d = d0 + (!nah.length ? (A.m === 'de' ? 'Gerade keine Staus auf den Autobahnen gemeldet.' : `Im Umkreis von ${weit} km gerade keine Staus gemeldet.`)
         : nah.slice(0, 3).map(m => `<b>${esc(m.road)}</b> ${esc(m.titel)}${m.richtung ? ` (${esc(m.richtung)})` : ''}: ${ART[m.art]}${m.verlust ? `, <b>+${m.verlust} min</b>` : ''}`).join('<br>')
-          + (nah.length > 3 ? `<br>und ${nah.length - 3} weitere.` : '') + (A.m === 'de' ? '' : ` <span style="opacity:.7">Umkreis ${weit} km.</span>`);
+          + (nah.length > 3 ? `<br>und ${nah.length - 3} weitere.` : '') + (A.m === 'de' ? '' : ` <span style="opacity:.7">Umkreis ${weit} km.</span>`));
       h += row('ab', '🛣️', 'Autobahn', value, tone, d, 'autobahn');
     }
     // Fußball heute
