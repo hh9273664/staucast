@@ -1,4 +1,4 @@
-// "Hamburg jetzt": schwebender Kasten auf der Live-Karte. Wie läuft es gerade in ganz Hamburg?
+// "Hamburg jetzt": schwebender Kasten auf der Live-Karte. Wie läuft es gerade in Hamburg, um mich, um einen Ort oder in Deutschland?
 // Bus und Bahn (Transitous, ganz Hamburg), Straße (Verkehrslage der Stadt), Wetter (DWD über Bright Sky),
 // Fußball heute (OpenLigaDB). Vergleich mit "üblich" aus der eigenen Auswertung (data/heatmap.json).
 //   HHJetzt(el, {catOf, badge, onLate(), onLine(line), onTraffic(), onPlace(ll)})
@@ -39,12 +39,44 @@ window.HHJetzt = function (el, o) {
 
   const S = { tr: null, rd: null, wx: null, ev: null };
 
+  // ---- Gebiet: Hamburg, Umkreis um mich, Umkreis um einen Ort, ganz Deutschland (wird im Browser gemerkt)
+  const HH = [53.5511, 9.9937];
+  const inHH = c => c && c[0] > 53.39 && c[0] < 53.74 && c[1] > 9.73 && c[1] < 10.33;
+  const RADIEN = [1, 3, 5, 10, 25];
+  let A = (() => { try { const a = JSON.parse(localStorage.getItem('staucast.gebiet')); if (a && ['hh', 'ich', 'ort', 'de'].includes(a.m) && (a.m !== 'ort' || a.c)) return a } catch (e) {} return { m: 'hh', r: 5 } })();
+  if (!RADIEN.includes(A.r)) A.r = 5;
+  function merken() {
+    // beim eigenen Standort nur die Wahl merken, nie die Koordinaten
+    const a = { m: A.m, r: A.r }; if (A.m === 'ort') { a.c = A.c; a.name = A.name }
+    try { localStorage.setItem('staucast.gebiet', JSON.stringify(a)) } catch (e) {}
+  }
+  const hhArt = () => A.m === 'hh' || (A.m !== 'de' && inHH(A.c));
+  const gebietName = () => A.m === 'hh' ? 'Hamburg' : A.m === 'de' ? 'Deutschland' : A.m === 'ich' ? `Um dich, ${A.r} km` : `${A.name}, ${A.r} km`;
+  const gebietIn = () => A.m === 'hh' ? 'in Hamburg' : A.m === 'de' ? 'in Deutschland (Züge und S-Bahnen)' : `im Umkreis von ${A.r} km${A.m === 'ich' ? ' um dich' : ' um ' + esc(A.name)}`;
+  const mitte = () => A.m === 'hh' ? HH : A.m === 'de' ? (o.center ? o.center() : HH) : (A.c || HH);
+  function abstand(a, b) { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r; return Math.sqrt(x * x + y * y) * 6371 }
+
   // ---- Bus und Bahn in ganz Hamburg (gleiche Regeln wie die Karte: keine Fahrten ohne Linie, keine Geisterfahrten)
   async function transit() {
-    const now = Date.now(), q = new URLSearchParams({ zoom: 10, min: '53.39,9.73', max: '53.74,10.33', startTime: new Date(now - 120e3).toISOString(), endTime: new Date(now + 30e3).toISOString() });
-    const r = await fetch(`${TR}/map/trips?${q}`); if (!r.ok) throw new Error(r.status);
-    const d = await r.json(), seen = new Set(), per = {}; let n = 0, late = 0, sum = 0;
+    const now = Date.now();
+    if (A.m === 'ich' && !A.c) throw new Error('kein Standort');
+    let zoom = 10, min = '53.39,9.73', max = '53.74,10.33', rad = null;
+    if (A.m === 'de') { zoom = 8; min = '47.2,5.8'; max = '55.1,15.1' }
+    else if (A.m !== 'hh') {
+      const c = A.c, dy = A.r / 111, dx = A.r / (111 * Math.cos(c[0] * Math.PI / 180));
+      min = `${c[0] - dy},${c[1] - dx}`; max = `${c[0] + dy},${c[1] + dx}`; rad = A.r;
+    }
+    let d;
+    // bei sehr vielen Fahrten verlangt der Server eine kleinere Zoomstufe (dann fehlen nur die Busse)
+    for (; zoom >= 6; zoom--) {
+      const q = new URLSearchParams({ zoom, min, max, startTime: new Date(now - 120e3).toISOString(), endTime: new Date(now + 30e3).toISOString() });
+      const r = await fetch(`${TR}/map/trips?${q}`); if (!r.ok) throw new Error(r.status);
+      d = await r.json(); if (Array.isArray(d)) break;
+    }
+    if (!Array.isArray(d)) throw new Error('zu viele Fahrten');
+    const seen = new Set(), per = {}; let n = 0, late = 0, sum = 0;
     for (const x of d) {
+      if (rad && x.from && x.to && abstand(A.c, [(x.from.lat + x.to.lat) / 2, (x.from.lon + x.to.lon) / 2]) > rad) continue;
       const t = x.trips?.[0] || {}, raw = String(t.routeShortName || '').trim();
       if (!raw || raw === '?' || !x.realTime || seen.has(t.tripId)) continue;
       // die Schnittstelle liefert auch gerade beendete Abschnitte: alle Fahrten der letzten 2 Minuten zählen
@@ -71,17 +103,27 @@ window.HHJetzt = function (el, o) {
   }
 
   // ---- Wetter jetzt und in den nächsten Stunden
+  // Ortsname für die Kartenmitte (eigener Server), z. B. "Kassel"
+  async function ortsname(m) {
+    try {
+      const d = await (await fetch(`${TR}/reverse-geocode?place=${m[0].toFixed(3)},${m[1].toFixed(3)}`)).json();
+      const ar = d?.[0]?.areas || [], a = ar.find(x => x.default) || ar.filter(x => x.adminLevel >= 6 && x.adminLevel <= 8).pop();
+      return a ? a.name : 'Kartenmitte';
+    } catch (e) { return 'Kartenmitte' }
+  }
   async function weather() {
     const now = new Date(), tomorrow = new Date(now.getTime() + 864e5);
+    // Ort auf etwa 1 km runden: Bright Sky erfährt nie den genauen Standort
+    const m = mitte(), lat = m[0].toFixed(2), lon = m[1].toFixed(2);
     const [cur, fc] = await Promise.all([
-      fetch(`${BS}/current_weather?lat=53.55&lon=9.99`).then(r => r.json()),
-      fetch(`${BS}/weather?lat=53.55&lon=9.99&date=${day(now)}&last_date=${day(tomorrow)}&tz=Europe/Berlin`).then(r => r.json())]);
+      fetch(`${BS}/current_weather?lat=${lat}&lon=${lon}`).then(r => r.json()),
+      fetch(`${BS}/weather?lat=${lat}&lon=${lon}&date=${day(now)}&last_date=${day(tomorrow)}&tz=Europe/Berlin`).then(r => r.json())]);
     const w = cur.weather || {}, kind = wxKind(w.precipitation_60, w.condition, w.temperature);
     const next = (fc.weather || []).filter(x => { const t = Date.parse(x.timestamp); return t > now.getTime() && t <= now.getTime() + 8 * 3600e3 })
-      .map(x => ({ t: new Date(x.timestamp), kind: wxKind(x.precipitation, x.condition, x.temperature) }));
+      .map(x => ({ t: new Date(x.timestamp), kind: wxKind(x.precipitation, x.condition, x.temperature), temp: x.temperature, p: x.precipitation || 0, cond: x.condition, icon: x.icon }));
     const wetNow = kind === 'nass' || kind === 'schnee';
     const change = next.find(x => wetNow ? (x.kind !== 'nass' && x.kind !== 'schnee') : (x.kind === 'nass' || x.kind === 'schnee'));
-    return { kind, temp: w.temperature, change, wetNow };
+    return { kind, temp: w.temperature, change, wetNow, next, wind: w.wind_gust_speed_10 ?? w.wind_speed_10, icon: w.icon, ort: A.m === 'de' ? await ortsname(m) : A.m === 'hh' ? 'Hamburg' : A.m === 'ich' ? 'bei dir' : A.name };
   }
 
   // ---- Fußball heute
@@ -99,52 +141,58 @@ window.HHJetzt = function (el, o) {
       `<span class="j-ic" aria-hidden="true">${ic}</span><span class="j-t">${title}</span><span class="j-v">${value}</span></button>` +
       (detail ? `<div class="j-d" id="jd-${id}">${detail}</div>` : '') + `</div>`;
   }
+  const WXI = { 'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️', cloudy: '☁️', fog: '🌫', wind: '💨', rain: '🌧', sleet: '🌨', snow: '❄️', hail: '🌨', thunderstorm: '⛈' };
+  function wetter(now) {
+    const w = S.wx;
+    if (!w) return row('wx', '🌤', 'Wetter', 'lädt …', 'none');
+    if (w.err) return row('wx', '🌤', 'Wetter', 'nicht erreichbar', 'none');
+    const ic = WXI[w.icon] || (w.kind === 'schnee' ? '❄️' : w.kind === 'nass' ? '🌧' : '🌤');
+    let d = w.change ? (w.wetNow ? `${w.kind === 'schnee' ? 'Schnee' : 'Regen'} bis etwa ${hm(w.change.t)} Uhr.` : `Ab etwa ${hm(w.change.t)} Uhr ${w.change.kind === 'schnee' ? 'Schnee oder Glätte' : 'Regen'}.`)
+      : w.wetNow ? 'Die nächsten Stunden weiter nass.' : 'Die nächsten Stunden trocken.';
+    if (w.wind != null && w.wind >= 50) d += ` Böen bis ${Math.round(w.wind)} km/h.`;
+    // was Regen oder Schnee um diese Zeit üblicherweise für Bus und Bahn in Hamburg bedeutet
+    const bad = w.wetNow ? w.kind : w.change && !w.wetNow ? w.change.kind : null;
+    if (bad && H && hhArt()) {
+      const t = w.wetNow ? now : w.change.t, a = usualLate(cellOf(bad, t)), b = usualLate(cellOf('trocken', t));
+      if (a != null && b != null) d += ` Bei ${bad === 'schnee' ? 'Schnee' : 'Regen'} sind um diese Zeit üblicherweise ${pc(a)} der Fahrten verspätet, bei trockenem Wetter ${pc(b)}.`;
+    }
+    const leiste = (w.next || []).slice(0, 8).map(x => `<span class="j-wh${x.kind === 'nass' || x.kind === 'schnee' ? ' nass' : ''}"><small>${x.t.getHours()}</small><i>${WXI[x.icon] || '·'}</i><b>${x.temp != null ? Math.round(x.temp) + '°' : ''}</b><small>${x.p >= .1 ? x.p.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : ''}</small></span>`).join('');
+    const tone = w.kind === 'trocken' ? 'ok' : w.kind === 'hitze' ? 'mid' : w.kind === 'schnee' ? 'bad' : 'mid';
+    return `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
+      `<span class="j-wt"><b>${w.temp != null ? Math.round(w.temp) + ' °C' : ''}</b><span>${WXN[w.kind]}${w.ort ? ' · ' + esc(w.ort) : ''}</span></span>` +
+      `<button type="button" class="j-radar${o.radarOn && o.radarOn() ? ' an' : ''}" title="Regenradar auf der Karte">Radar</button></div>` +
+      (leiste ? `<div class="j-wl" aria-label="Die nächsten Stunden">${leiste}</div>` : '') + `<div class="j-d">${d}</div></div>`;
+  }
   function render() {
     const now = new Date(), wx = S.wx && !S.wx.err ? S.wx.kind : 'trocken', c = cellOf(wx, now);
-    let h = '';
+    let h = wetter(now);
     // Bus und Bahn
     const tr = S.tr;
     if (!tr) h += row('tr', '🚌', 'Bus und Bahn', 'lädt …', 'none');
-    else if (tr.err) h += row('tr', '🚌', 'Bus und Bahn', 'nicht erreichbar', 'none');
+    else if (tr.err) h += row('tr', '🚌', 'Bus und Bahn', tr.err === 'kein Standort' ? 'Standort fehlt' : 'nicht erreichbar', 'none', tr.err === 'kein Standort' ? 'Dein Standort ist nicht freigegeben. Wähle oben ein anderes Gebiet oder erlaube den Standort im Browser.' : '');
     else {
       const share = tr.n ? tr.late / tr.n : 0, us = usualLate(c);
       const tone = share < .1 ? 'ok' : share < .2 ? 'mid' : 'bad';
-      let d = `${num(tr.late)} von ${num(tr.n)} Fahrten in Hamburg sind gerade mindestens 3 min zu spät (${pc(share)})` + (tr.late ? `, im Schnitt <b>${Math.round(tr.avg)} min</b>` : '') + '.';
-      if (us != null) d += ` Sonst um diese Zeit: ${pc(us)}.`;
+      let d = `${num(tr.late)} von ${num(tr.n)} Fahrten ${gebietIn()} sind gerade mindestens 3 min zu spät (${pc(share)})` + (tr.late ? `, im Schnitt <b>${Math.round(tr.avg)} min</b>` : '') + '.';
+      if (us != null && A.m === 'hh') d += ` Sonst um diese Zeit: ${pc(us)}.`;
       if (tr.worst.length) d += `<div class="j-lines">Am meisten Verspätung: ${tr.worst.map(p => `<button type="button" class="j-line" data-line="${esc(p.line)}" title="Linie ${esc(p.line)} auf der Karte zeigen">${o.badge(p.line, p.k, p.col)} +${Math.round(p.d / p.n)}</button>`).join('')}</div>`;
       h += row('tr', '🚌', 'Bus und Bahn', tr.late ? `${num(tr.late)} zu spät` : 'alle pünktlich', tone, d, 'late');
     }
-    // Straße
-    const rd = S.rd;
-    if (!rd) h += row('rd', '🚗', 'Straße', 'lädt …', 'none');
+    // Straße (Verkehrslage gibt es nur für Hamburg)
+    const rd = hhArt() ? S.rd : { skip: true };
+    if (rd && rd.skip) {}
+    else if (!rd) h += row('rd', '🚗', 'Straße', 'lädt …', 'none');
     else if (rd.err) h += row('rd', '🚗', 'Straße', 'nicht erreichbar', 'none');
     else {
       const us = usualShare(c), ratio = us ? rd.share / us : null;
       const value = ratio == null ? `${pc(rd.share)} dicht bis gestaut` : ratio > 1.15 ? 'mehr Stau als üblich' : ratio < .87 ? 'weniger Stau als üblich' : 'wie üblich';
       const tone = ratio == null ? 'mid' : ratio > 1.15 ? 'bad' : ratio < .87 ? 'ok' : 'mid';
-      let d = `Auf <b>${pc(rd.share)}</b> des erfassten Straßennetzes ist der Verkehr dicht oder steht, davon ${pc1(rd.heavy)} zäh oder gestaut.`;
+      let d = `Auf <b>${pc(rd.share)}</b> des erfassten Straßennetzes in Hamburg ist der Verkehr dicht oder steht, davon ${pc1(rd.heavy)} zäh oder gestaut.`;
       d += us ? ` Sonst um diese Zeit: ${pc(us)}.` : ' Den Vergleich mit sonst gibt es, sobald genug Messungen gesammelt sind.';
       h += row('rd', '🚗', 'Straße', value, tone, d, 'traffic');
     }
-    // Wetter
-    const w = S.wx;
-    if (!w) h += row('wx', '🌤', 'Wetter', 'lädt …', 'none');
-    else if (w.err) h += row('wx', '🌤', 'Wetter', 'nicht erreichbar', 'none');
-    else {
-      const ic = w.kind === 'schnee' ? '❄️' : w.kind === 'nass' ? '🌧' : w.kind === 'hitze' ? '☀️' : '🌤';
-      const temp = w.temp != null ? `${Math.round(w.temp)} °C, ` : '';
-      let d = w.change ? (w.wetNow ? `${w.kind === 'schnee' ? 'Schnee' : 'Regen'} bis etwa ${hm(w.change.t)} Uhr.` : `Ab etwa ${hm(w.change.t)} Uhr ${w.change.kind === 'schnee' ? 'Schnee oder Glätte' : 'Regen'}.`)
-        : w.wetNow ? 'Die nächsten Stunden weiter nass.' : 'Die nächsten Stunden trocken.';
-      // was Regen oder Schnee um diese Zeit üblicherweise für Bus und Bahn bedeutet
-      const bad = w.wetNow ? w.kind : w.change && !w.wetNow ? w.change.kind : null;
-      if (bad && H) {
-        const t = w.wetNow ? now : w.change.t, a = usualLate(cellOf(bad, t)), b = usualLate(cellOf('trocken', t));
-        if (a != null && b != null) d += ` Bei ${bad === 'schnee' ? 'Schnee' : 'Regen'} sind um diese Zeit üblicherweise ${pc(a)} der Fahrten verspätet, bei trockenem Wetter ${pc(b)}.`;
-      }
-      h += row('wx', ic, 'Wetter', temp + WXN[w.kind], w.kind === 'trocken' ? 'ok' : w.kind === 'hitze' ? 'mid' : w.kind === 'schnee' ? 'bad' : 'mid', d, '');
-    }
     // Fußball heute
-    for (const e of S.ev || []) {
+    for (const e of hhArt() ? S.ev || [] : []) {
       const live = now >= e.from && now <= e.to;
       h += row('ev', '⚽', esc(e.title), live ? 'jetzt' : `${hm(e.kickoff)} Uhr`, live ? 'bad' : 'mid',
         `${esc(e.venue)}. Etwa ${hm(e.from)} bis ${hm(e.to)} Uhr viel Verkehr rund um ${esc(e.area)}.`, 'ev');
@@ -154,8 +202,50 @@ window.HHJetzt = function (el, o) {
     el.querySelector('.j-time').textContent = st.length ? 'Stand ' + hm(st[0]) : '';
   }
 
-  el.innerHTML = `<div class="j-head"><b>Hamburg jetzt</b><span class="j-time"></span><button type="button" class="j-min" aria-expanded="true" title="Einklappen">–</button></div><div class="j-rows"></div>`;
+  el.innerHTML = `<div class="j-head"><button type="button" class="j-area" aria-expanded="false" title="Gebiet wählen"><b class="j-name"></b><span aria-hidden="true">▾</span></button><span class="j-time"></span><button type="button" class="j-min" aria-expanded="true" title="Einklappen">–</button></div>` +
+    `<div class="j-sel" hidden><div class="j-seg">${[['hh', 'Hamburg'], ['ich', 'Um mich'], ['ort', 'Ort …'], ['de', 'Deutschland']].map(([m, n]) => `<button type="button" data-m="${m}">${n}</button>`).join('')}</div>` +
+    `<form class="j-ort" hidden><input type="search" placeholder="Ort oder Adresse in Deutschland" aria-label="Ort oder Adresse"><button type="submit">Suchen</button></form><div class="j-hits"></div>` +
+    `<div class="j-rad" hidden><span>Umkreis</span>${RADIEN.map(r => `<button type="button" data-r="${r}">${r} km</button>`).join('')}</div></div><div class="j-rows"></div>`;
+  function kopf() {
+    el.querySelector('.j-name').textContent = gebietName() + ' jetzt';
+    el.querySelectorAll('.j-seg button').forEach(b => b.classList.toggle('an', b.dataset.m === A.m));
+    el.querySelectorAll('.j-rad button').forEach(b => b.classList.toggle('an', +b.dataset.r === A.r));
+    el.querySelector('.j-rad').hidden = !(A.m === 'ich' || A.m === 'ort');
+  }
+  // erst die Karte zum Gebiet bewegen, dann laden (das Wetter für Deutschland gilt der Kartenmitte)
+  function neu() { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c }); S.tr = null; if (hhArt() && !S.rd) run('rd', road); render(); run('tr', transit); run('wx', weather) }
+  function ichHolen() {
+    if (!navigator.geolocation) { A.c = null; neu(); return }
+    S.tr = null; render();
+    navigator.geolocation.getCurrentPosition(p => { A.c = [p.coords.latitude, p.coords.longitude]; neu() },
+      () => { A.c = null; S.tr = { err: 'kein Standort' }; render() }, { enableHighAccuracy: false, maximumAge: 120e3, timeout: 15000 });
+  }
+  async function ortSuchen(q) {
+    const hits = el.querySelector('.j-hits'); hits.textContent = 'sucht …';
+    try {
+      const d = await (await fetch(`${TR}/geocode?text=${encodeURIComponent(q)}&language=de`)).json();
+      const de = (d || []).filter(x => x.lat > 47.2 && x.lat < 55.1 && x.lon > 5.8 && x.lon < 15.1).slice(0, 5);
+      hits.innerHTML = de.length ? de.map((x, i) => `<button type="button" data-i="${i}">${esc(x.name)}${x.areas?.length ? ` <small>${esc((x.areas.find(a => a.default) || x.areas[x.areas.length - 1] || {}).name || '')}</small>` : ''}</button>`).join('') : 'Nichts gefunden.';
+      hits.onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = de[+b.dataset.i]; A = { m: 'ort', r: A.r, c: [x.lat, x.lon], name: x.name }; hits.textContent = ''; el.querySelector('.j-ort').hidden = true; zu(); neu() };
+    } catch (e) { hits.textContent = 'Suche gerade nicht möglich.' }
+  }
+  const zu = () => { el.querySelector('.j-sel').hidden = true; el.querySelector('.j-area').setAttribute('aria-expanded', 'false') };
+  el.querySelector('.j-ort').addEventListener('submit', e => { e.preventDefault(); const q = e.target.querySelector('input').value.trim(); if (q) ortSuchen(q) });
+  kopf();
   el.addEventListener('click', e => {
+    if (e.target.closest('.j-area')) { const s = el.querySelector('.j-sel'); s.hidden = !s.hidden; e.target.closest('.j-area').setAttribute('aria-expanded', String(!s.hidden)); if (el.classList.contains('min') && !s.hidden) el.querySelector('.j-min').click(); return }
+    const sm = e.target.closest('.j-seg button');
+    if (sm) {
+      const m = sm.dataset.m;
+      if (m === 'ort') { const f = el.querySelector('.j-ort'); f.hidden = false; f.querySelector('input').focus(); el.querySelectorAll('.j-seg button').forEach(b => b.classList.toggle('an', b === sm)); el.querySelector('.j-rad').hidden = false; return }
+      el.querySelector('.j-ort').hidden = true; el.querySelector('.j-hits').textContent = '';
+      A = { m, r: A.r }; if (m === 'ich') { kopf(); ichHolen() } else neu();
+      if (m !== 'ich') zu();
+      return;
+    }
+    const sr = e.target.closest('.j-rad button');
+    if (sr) { A.r = +sr.dataset.r; if (A.m === 'ich' || A.m === 'ort') neu(); else kopf(); return }
+    if (e.target.closest('.j-radar')) { o.onRadar && o.onRadar(); render(); return }
     const ln = e.target.closest('.j-line'); if (ln) { o.onLine && o.onLine(ln.dataset.line); return }
     if (e.target.closest('.j-min')) { const m = el.classList.toggle('min'), b = el.querySelector('.j-min'); b.textContent = m ? '+' : '–'; b.title = m ? 'Ausklappen' : 'Einklappen'; b.setAttribute('aria-expanded', String(!m)); return }
     const h = e.target.closest('.j-h'); if (!h) return;
@@ -168,11 +258,15 @@ window.HHJetzt = function (el, o) {
   const run = (key, fn) => fn().then(v => S[key] = v, e => S[key] = { err: e.message || true }).then(render);
   const visible = () => document.visibilityState !== 'hidden';
   hP.then(render);
-  run('tr', transit); run('rd', road); run('wx', weather); run('ev', events);
+  if (A.m === 'ich') ichHolen(); else run('tr', transit);
+  run('rd', road); run('wx', weather); run('ev', events);
+  if (A.m !== 'hh') setTimeout(() => o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c }), 0);
   setInterval(() => visible() && run('tr', transit), 3 * 60e3);
   setInterval(() => visible() && run('rd', road), 5 * 60e3);
   setInterval(() => visible() && run('wx', weather), 15 * 60e3);
   setInterval(() => visible() && run('ev', events), 15 * 60e3);
   document.addEventListener('visibilitychange', () => { if (visible() && S.tr?.t && Date.now() - S.tr.t > 3 * 60e3) { run('tr', transit); run('rd', road) } });
-  return { render };
+  // bei "Deutschland" folgt das Wetter der Kartenmitte
+  let kw; const kartenWetter = () => { if (A.m !== 'de') return; clearTimeout(kw); kw = setTimeout(() => run('wx', weather), 1200) };
+  return { render, kartenWetter };
 };
