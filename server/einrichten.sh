@@ -106,7 +106,14 @@ echo "== HTTPS über Caddy"
 cat > /etc/caddy/Caddyfile <<EOF
 $DOMAIN {
   encode gzip
-  reverse_proxy 127.0.0.1:8080
+  # Daten für staucast.de
+  handle /api/* {
+    reverse_proxy 127.0.0.1:8080
+  }
+  # alles andere (die eingebaute MOTIS-Oberfläche) führt zu staucast.de
+  handle {
+    redir https://staucast.de/ 302
+  }
 }
 EOF
 systemctl reload caddy || systemctl restart caddy
