@@ -129,6 +129,7 @@ def footer(alle, jetzt=None):
     links = " · ".join(
         f'<a href="/stadt/{slug(s)}/"{" aria-current=page" if s == jetzt else ""}>{e(s)}</a>' for s in alle)
     return (f'<footer><h2>Andere Städte</h2><p class="staedte">{links}</p>'
+            '<p class="staedte"><a href="/autobahn/">Stau auf Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · <a href="/linie/">Hamburger Linien</a></p>'
             '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
             '<a href="/datenschutz.html">Datenschutz</a></p></footer>')
 

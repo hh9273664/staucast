@@ -1,0 +1,8 @@
+/* Themenseiten (Autobahn, Baustellen, Linien) – ergänzt stadt.css */
+.liste{padding-left:1.2em;margin:8px 0}
+.liste li{margin:0 0 8px;line-height:1.4}
+.wxreihe{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.wxo{border:1px solid var(--line,#30363d);border-radius:14px;padding:3px 9px;font-size:14px;white-space:nowrap}
+.warnung{border-left:3px solid #e4002b;padding:4px 10px;margin:8px 0}
+.rot{color:#e4002b;font-size:13px;font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:8px}.cta a{margin-top:10px}

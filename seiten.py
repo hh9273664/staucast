@@ -1,0 +1,403 @@
+"""Themenseiten für Suchmaschinen: je Autobahn, je Stadt mit Baustellen-Daten und je Hamburger Linie eine Seite.
+
+  python seiten.py _site    # nach _site/autobahn/, _site/baustellen/, _site/linie/ schreiben, Sitemap ergänzen (GitHub Action)
+  python seiten.py .        # zum lokalen Ansehen (ohne Sitemap); die Ordner stehen in .gitignore
+
+Fest in der Seite (für Google lesbar): was beim Bauen bekannt war (Staus, häufigste Staustellen, Baustellen,
+Pünktlichkeit, Wetter). Live im Browser (seiten.js): aktuelle Staus und Wetter, ohne dass die Seite neu gebaut wird.
+"""
+import datetime as dt, html, json, os, re, sys, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = "https://staucast.de"
+DATEN = "https://motis.staucast.de/daten/"
+WXN = ["trocken", "nass", "schnee", "hitze"]
+WXL = {"trocken": "trocken", "nass": "Regen", "schnee": "Schnee oder Glätte", "hitze": "Hitze"}
+WXI = {'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️', 'cloudy': '☁️', 'fog': '🌫️',
+       'wind': '💨', 'rain': '🌧️', 'sleet': '🌨️', 'snow': '❄️', 'hail': '🌨️', 'thunderstorm': '⛈️'}
+MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+NAV = ('<nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a>'
+       '<a href="/bahn.html">Bahn</a><a href="/rangliste.html">Rangliste</a></nav>')
+
+
+def e(s):
+    return html.escape(str(s), quote=True)
+
+
+def zahl(x, nd=0):
+    return f"{x:,.{nd}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+def datum(s):
+    d = dt.date.fromisoformat(s[:10])
+    return f"{d.day}. {MONATE[d.month - 1]} {d.year}"
+
+
+def hole(name):
+    try:
+        req = urllib.request.Request(DATEN + name, headers={"User-Agent": "staucast-seiten/1.0"})
+        return json.load(urllib.request.urlopen(req, timeout=30))
+    except Exception as x:
+        print("nicht geladen:", name, x)
+        return None
+
+
+def staedte():
+    t = open(os.path.join(HERE, "stadtwahl.js"), encoding="utf-8").read()
+    return json.loads(re.search(r"const STAEDTE = (\[.*?\]);", t, re.S)[1])
+
+
+def slug_stadt(name):  # wie stadt.py
+    s = name.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        s = s.replace(a, b)
+    return "-".join("".join(c if c.isalnum() else " " for c in s).split())
+
+
+def kopf(titel, desc, url, ld=None):
+    ld = f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n' if ld else ""
+    return f"""<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(titel)} | Staucast</title>
+<meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{url}">
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Staucast">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="{e(titel)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/og.png">
+<meta name="twitter:card" content="summary_large_image">
+{ld}<script src="/modus.js"></script>
+<link rel="stylesheet" href="/vendor/fonts/archivo.css">
+<link rel="stylesheet" href="/legal.css">
+<link rel="stylesheet" href="/stadt.css">
+<link rel="stylesheet" href="/seiten.css">
+</head>
+<body>
+<main>
+{NAV}
+"""
+
+
+def fuss(gruppe, links, cfg=None):
+    cfg = f"<script>window.SEITE={json.dumps(cfg, ensure_ascii=False)}</script>\n<script src=\"/seiten.js\" defer></script>\n" if cfg else ""
+    return (f'<footer><h2>{e(gruppe)}</h2><p class="staedte">{links}</p>'
+            '<p class="staedte"><a href="/autobahn/">Alle Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · '
+            '<a href="/linie/">Hamburger Linien</a> · <a href="/stadt/">Städte</a></p>'
+            '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
+            f'<a href="/datenschutz.html">Datenschutz</a></p></footer>\n</main>\n{cfg}<script src="/zaehler.js" defer></script>\n</body>\n</html>\n')
+
+
+def wetterzeile(wetter, orte):
+    """Wetter jetzt in den Städten entlang der Strecke, mit Glätte-Hinweis."""
+    teile, glatt = [], []
+    for name, sl in orte:
+        w = (wetter or {}).get(sl)
+        if not w or w.get("temp") is None:
+            continue
+        g = w["temp"] < 1 and w.get("jetzt") in ("nass", "schnee")
+        if g:
+            glatt.append(name)
+        teile.append(f'<span class="wxo">{WXI.get(w.get("icon"), "")} {e(name)} <b>{zahl(w["temp"])} °C</b>{" ❄️" if g else ""}</span>')
+    if not teile:
+        return ""
+    hinweis = f'<p class="warnung">❄️ Mögliche Glätte: nass und unter 1 °C in {e(", ".join(glatt))}.</p>' if glatt else ""
+    return f'<div class="wxreihe">{"".join(teile)}</div>{hinweis}'
+
+
+# ---- Autobahnen ---------------------------------------------------------------------------------------------------
+
+def autobahnen(out, liste_st, ab_jetzt, ab_stadt, wetter):
+    """ab_stadt: {slug: Datei aus autobahn-stadt/}. Gibt die Liste der geschriebenen Pfade zurück."""
+    namen = {s[1]: s[0] for s in liste_st}
+    roads = {}
+    for sl, d in ab_stadt.items():
+        if not d:
+            continue
+        lw = d.get("wx_laeufe") or [0, 0, 0, 0]
+        for p in d.get("schwerpunkte", []):
+            r = roads.setdefault(p["road"], {"sp": {}, "bau": {}, "orte": set(), "lw": {}})
+            k = (p["titel"], p["richtung"])
+            if k not in r["sp"] or p["n"] > r["sp"][k]["n"]:
+                r["sp"][k] = dict(p, _takt=d.get("takt", 5), _lw=lw, _stadt=sl)
+            r["orte"].add(sl)
+        for b in d.get("baustellen", []):
+            r = roads.setdefault(b["road"], {"sp": {}, "bau": {}, "orte": set(), "lw": {}})
+            r["bau"][(b["titel"], b["richtung"])] = b
+            r["orte"].add(sl)
+    for m in (ab_jetzt or {}).get("meldungen", []):
+        roads.setdefault(m["road"], {"sp": {}, "bau": {}, "orte": set(), "lw": {}})
+    roads = {k: v for k, v in roads.items() if re.fullmatch(r"A\d{1,3}", k)}
+    reihen = sorted(roads, key=lambda a: int(a[1:]))
+    links = lambda jetzt: " · ".join(f'<a href="/autobahn/{a.lower()}/"{" aria-current=page" if a == jetzt else ""}>{a}</a>' for a in reihen)
+    pfade = []
+    for a, r in roads.items():
+        jetzt = [m for m in (ab_jetzt or {}).get("meldungen", []) if m["road"] == a]
+        staus = [m for m in jetzt if m["art"] in ("stau", "stockend")]
+        gew = {}
+        for p in r["sp"].values():
+            gew[p["_stadt"]] = gew.get(p["_stadt"], 0) + p["n"] * 10
+        orte = sorted(r["orte"], key=lambda s: (-gew.get(s, 0), namen.get(s, s)))
+        ortsnamen = [namen.get(s, s) for s in orte]
+        url = f"{SITE}/autobahn/{a.lower()}/"
+        um = f" bei {', '.join(ortsnamen[:3])}" if ortsnamen else ""
+        titel = f"{a} Stau aktuell: Staus, Sperrungen und Baustellen heute"
+        desc = (f"Stau auf der {a} jetzt: aktuelle Staus, stockender Verkehr, Sperrungen und Baustellen{um}, "
+                f"dazu die häufigsten Staustellen und das Wetter entlang der Strecke. Alle 5 Minuten aktuell.")
+        h = kopf(titel, desc, url, {"@context": "https://schema.org", "@type": "WebPage", "name": titel, "url": url, "description": desc, "inLanguage": "de"})
+        h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Stau auf der {a} aktuell</h1>\n'
+        h += f'<p class="sub">Staus, Sperrungen, Baustellen und Wetter{e(um)}</p>\n'
+        # jetzt (beim Bauen), wird von seiten.js live ersetzt
+        if staus:
+            li = "".join(f'<li><b>{e(m["titel"])}</b><br>{e(m.get("richtung") or "")} · {"Stau" if m["art"] == "stau" else "stockend"}'
+                         f'{f", +{m["verlust"]} min" if m.get("verlust") else ""}</li>' for m in staus[:15])
+            jtxt = f'<p class="lead">Gerade {len(staus)} {"Stau" if len(staus) == 1 else "Staus"} oder stockender Verkehr auf der {a}.</p><ul class="liste">{li}</ul>'
+        else:
+            jtxt = f'<p class="lead">Gerade kein gemeldeter Stau auf der {a}.</p>'
+        h += f'<section class="live" id="jetzt" aria-live="polite"><h2>{a}: Staus und Sperrungen jetzt</h2>{jtxt}</section>\n'
+        wz = wetterzeile(wetter, [(namen.get(s, s), s) for s in orte])
+        if wz:
+            h += f'<section id="wetter"><h2>Wetter entlang der {a}</h2>{wz}<p class="mute">Gemessen in den Städten in der Nähe, Deutscher Wetterdienst über Bright Sky.</p></section>\n'
+        sp = sorted(r["sp"].values(), key=lambda p: -p["n"])[:12]
+        if sp:
+            li = []
+            for p in sp:
+                std = max(range(24), key=lambda i: p["h"][i]) if any(p["h"]) else None
+                li.append(f'<li><b>{e(p["titel"])}</b><br>{e(p["richtung"])} · {zahl(p["n"] * p["_takt"])} min Stau oder stockend'
+                          f'{f", meist {std}–{std + 1} Uhr" if std is not None else ""}{f", im Schnitt +{zahl(p["v"])} min" if p.get("v") else ""}</li>')
+            seit = min((ab_stadt[p["_stadt"]].get("seit") or "") for p in sp)
+            h += (f'<section id="haeufig"><h2>Wo es auf der {a} am häufigsten staut</h2>'
+                  f'<p class="mute">Alle 5 Minuten aufgezeichnet{f" seit {datum(seit)}" if seit else ""}, im Umkreis von 40 km um {len(orte)} Städte.</p>'
+                  f'<ol class="liste">{"".join(li)}</ol>{wxsatz(a, sp)}</section>\n')
+        bau = sorted(r["bau"].values(), key=lambda b: (not b.get("voll"), b.get("bis") or "9999"))
+        if bau:
+            li = "".join(f'<li><b>{e(b["titel"])}</b><br>{e(b["richtung"])}{" · <b>Vollsperrung</b>" if b.get("voll") else ""}'
+                         f'{f" · bis {datum(b["bis"])}" if b.get("bis") else ""}{f" · {zahl(b["km"], 1)} km" if b.get("km") else ""}</li>' for b in bau[:25])
+            h += (f'<section id="baustellen"><h2>Baustellen auf der {a}</h2><p class="mute">{len(bau)} Baustellen in der Nähe der Städte, die Staucast beobachtet'
+                  f'{", die ersten 25" if len(bau) > 25 else ""}.</p><ul class="liste">{li}</ul></section>\n')
+        if ortsnamen:
+            st = " · ".join(f'<a href="/stadt/{slug_stadt(namen.get(s, s))}/">{e(namen.get(s, s))}</a>' for s in orte)
+            h += f'<section><h2>Städte an der {a}</h2><p class="staedte">{st}</p></section>\n'
+        h += '<p class="cta"><a href="/">Alle Staus auf der Live-Karte</a> <a href="/heatmap.html">Stau-Heatmap</a></p>\n'
+        h += '<p class="mute quelle">Quellen: Autobahn GmbH des Bundes (verkehr.autobahn.de), Wetter Deutscher Wetterdienst über Bright Sky.</p>\n'
+        h += fuss("Andere Autobahnen", links(a), {"typ": "autobahn", "road": a})
+        pfade.append(schreibe(out, f"autobahn/{a.lower()}/index.html", h))
+    # Übersicht
+    titel = "Stau auf deutschen Autobahnen aktuell"
+    desc = "Aktuelle Staus, Sperrungen und Baustellen auf allen Autobahnen in Deutschland, dazu die häufigsten Staustellen und das Wetter."
+    zeilen = []
+    for a in reihen:
+        n = sum(1 for m in (ab_jetzt or {}).get("meldungen", []) if m["road"] == a and m["art"] in ("stau", "stockend"))
+        jam = f' <span class="rot">{n} {"Staus" if n > 1 else "Stau"}</span>' if n else ""
+        zeilen.append(f'<li><a href="/autobahn/{a.lower()}/">{a}</a>{jam}</li>')
+    h = kopf(titel, desc, f"{SITE}/autobahn/")
+    h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{titel}</h1><p class="lead">{desc}</p><ul class="spalten">{"".join(zeilen)}</ul>\n'
+    h += fuss("Mehr", "")
+    pfade.append(schreibe(out, "autobahn/index.html", h))
+    return pfade
+
+
+def wxsatz(a, sp):
+    """Staut es bei Regen mehr? Nur wenn für trocken und das andere Wetter je mindestens 72 Läufe (6 Stunden) da sind."""
+    for k, name in ((1, "Regen"), (2, "Schnee oder Glätte")):
+        st = {}
+        for p in sp:
+            st.setdefault(p["_stadt"], (p["_lw"], []))[1].append(p)
+        lt = sum(lw[0] for lw, _ in st.values())
+        lk = sum(lw[k] for lw, _ in st.values())
+        if lt < 72 * len(st) or lk < 72 * len(st):
+            continue
+        rt = sum(p["w"][0] for _, ps in st.values() for p in ps) / lt
+        rk = sum(p["w"][k] for _, ps in st.values() for p in ps) / lk
+        if rt > 0 and rk / rt >= 1.15:
+            return f'<p>Bei {name} staut es an diesen Stellen der {a} <b>{zahl(rk / rt, 1)}-mal so oft</b> wie bei trockenem Wetter.</p>'
+    return '<p class="mute">Wie stark Regen und Schnee den Verkehr hier bremsen, zeigen wir, sobald genug Stunden mit jedem Wetter aufgezeichnet sind.</p>'
+
+
+# ---- Baustellen je Stadt ------------------------------------------------------------------------------------------
+
+def baustellen(out, liste_st, sb, wetter, ab_stadt):
+    namen = {s[1]: s[0] for s in liste_st}
+    st = (sb or {}).get("staedte", {})
+    reihen = sorted(st, key=lambda s: namen.get(s, s))
+    links = lambda jetzt: " · ".join(f'<a href="/baustellen/{s}/"{" aria-current=page" if s == jetzt else ""}>{e(namen.get(s, s))}</a>' for s in reihen)
+    pfade = []
+    for sl in reihen:
+        d = st[sl]
+        name = namen.get(sl, d.get("name", sl))
+        bs = d["baustellen"]
+        voll = [b for b in bs if b.get("voll")]
+        url = f"{SITE}/baustellen/{sl}/"
+        titel = f"Baustellen in {name} aktuell: Sperrungen heute"
+        desc = (f"{len(bs)} Baustellen und Sperrungen in {name} heute, davon {len(voll)} Vollsperrungen: Straße, Abschnitt und Dauer, "
+                f"dazu Baustellen auf den Autobahnen rund um {name} und das Wetter.")
+        h = kopf(titel, desc, url, {"@context": "https://schema.org", "@type": "WebPage", "name": titel, "url": url, "description": desc, "inLanguage": "de",
+                                    "about": {"@type": "City", "name": name}})
+        h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Baustellen in {e(name)} heute</h1>\n'
+        h += f'<p class="sub">Sperrungen und Einschränkungen auf den Straßen der Stadt, Stand {datum(d["stand"])}</p>\n'
+        h += (f'<p class="lead">In {e(name)} gelten heute <b>{zahl(len(bs))} Baustellen</b>'
+              f'{f", davon <b>{len(voll)} mit Vollsperrung</b>" if voll else ""}. Auf der <a href="/">Live-Karte</a> siehst du sie zusammen mit Bussen, Bahnen und Staus.</p>\n')
+        wz = wetterzeile(wetter, [(name, sl)])
+        if wz:
+            h += f'<section id="wetter"><h2>Wetter in {e(name)} jetzt</h2>{wz}</section>\n'
+
+        def li(b):
+            bis = f" · bis {datum(b['bis'])}" if b.get("bis") else (f" · bis {e(b['bis_text'])}" if b.get("bis_text") else "")
+            was = f'<br><span class="mute">{e(b["was"])}</span>' if b.get("was") and b["was"] != b["titel"] else ""
+            return f'<li><b>{e(b["titel"])}</b>{f" · {e(b["ort"])}" if b.get("ort") else ""}{bis}{was}</li>'
+        if voll:
+            h += f'<section><h2>Vollsperrungen in {e(name)}</h2><ul class="liste">{"".join(li(b) for b in voll[:60])}</ul></section>\n'
+        rest = [b for b in bs if not b.get("voll")]
+        if rest:
+            h += (f'<section><h2>Weitere Baustellen und Einschränkungen</h2><ul class="liste">{"".join(li(b) for b in rest[:120])}</ul>'
+                  f'{f"<p class=mute>und {len(rest) - 120} weitere, alle auf der <a href=/>Live-Karte</a>.</p>" if len(rest) > 120 else ""}</section>\n')
+        ab = (ab_stadt or {}).get(sl)
+        if ab and ab.get("baustellen"):
+            rs = {}
+            for b in ab["baustellen"]:
+                rs[b["road"]] = rs.get(b["road"], 0) + 1
+            lk = " · ".join(f'<a href="/autobahn/{r.lower()}/">{r}</a> ({n})' for r, n in sorted(rs.items(), key=lambda x: -x[1]))
+            h += f'<section><h2>Autobahn-Baustellen rund um {e(name)}</h2><p>{ab.get("baustellen_n", len(ab["baustellen"]))} Baustellen im Umkreis von 40 km: {lk}</p></section>\n'
+        h += f'<p class="cta"><a href="/stadt/{slug_stadt(name)}/">Bus, Bahn und Wetter in {e(name)}</a></p>\n'
+        h += f'<p class="mute quelle">Quelle: {e(d["quelle"])}, Lizenz {e(d["lizenz"])}. Ohne Gewähr, maßgeblich ist die Beschilderung vor Ort.</p>\n'
+        h += fuss("Baustellen in anderen Städten", links(sl))
+        pfade.append(schreibe(out, f"baustellen/{sl}/index.html", h))
+    titel = "Baustellen in deutschen Städten aktuell"
+    desc = "Baustellen und Sperrungen heute in Berlin, München, Frankfurt, Leipzig, Köln und weiteren Städten, aus den offenen Daten der Städte."
+    h = kopf(titel, desc, f"{SITE}/baustellen/")
+    zeilen = "".join(f'<li><a href="/baustellen/{s}/">{e(namen.get(s, s))}</a> <span class="mute">{zahl(len(st[s]["baustellen"]))}</span></li>' for s in reihen)
+    h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{titel}</h1><p class="lead">{desc}</p><ul class="spalten">{zeilen}</ul>\n'
+    h += fuss("Mehr", "")
+    pfade.append(schreibe(out, "baustellen/index.html", h))
+    return pfade
+
+
+# ---- Hamburger Linien ---------------------------------------------------------------------------------------------
+
+ART = {"U": "U-Bahn", "S": "S-Bahn", "M": "MetroBus", "X": "XpressBus", "B": "Bus", "N": "Nachtbus", "F": "Fähre", "R": "Regionalbahn"}
+TB = {"frueh": "morgens (6–9 Uhr)", "tag": "tagsüber (9–15 Uhr)", "abend": "im Feierabendverkehr (15–19 Uhr)", "nacht": "abends und nachts"}
+
+
+def linien(out, hm, wetter):
+    if not hm:
+        return []
+    cells = hm["cells"]
+    sm = lambda arr, f: sum(v for i, v in enumerate(arr) if i < len(cells) and f(cells[i]))
+
+    def stat(l, f):
+        n = sm(l["n"], f)
+        return (n, sm(l["x"], f) / n * 100, sm(l["d"], f) / n / 60) if n else (0, None, None)
+    ls = []
+    for l in hm["lines"]:
+        n, late, d = stat(l, lambda c: True)
+        if n >= (40 if l["k"] in "USF" else 200):
+            ls.append((l, n, late, d))
+    def sl(l):
+        return re.sub(r"[^a-z0-9]+", "-", l["l"].lower()).strip("-")
+    reihen = sorted(ls, key=lambda x: ("USMXRFBN".index(x[0]["k"]) if x[0]["k"] in "USMXRFBN" else 9, int(re.sub(r"\D", "", x[0]["l"]) or 0), x[0]["l"]))
+    alle = [x for x in ls]
+    rang = {id(x[0]): i + 1 for i, x in enumerate(sorted(alle, key=lambda x: x[2]))}
+    zr = f"{datum(hm['range'][0])} bis {datum(hm['range'][1])}"
+    links = lambda jetzt: " · ".join(f'<a href="/linie/{sl(x[0])}/"{" aria-current=page" if x[0] is jetzt else ""}>{e(x[0]["l"])}</a>' for x in reihen)
+    hhw = wetterzeile(wetter, [("Hamburg", "hamburg")])
+    pfade = []
+    for l, n, late, d in reihen:
+        art = ART.get(l["k"], "Linie")
+        nm = l["l"] if l["k"] in "US" or l["l"].startswith(("X", "M")) else f"{art} {l['l']}"
+        url = f"{SITE}/linie/{sl(l)}/"
+        titel = f"{nm} Hamburg: Verspätung heute und Pünktlichkeit"
+        desc = (f"Ist die {nm} in Hamburg pünktlich? {zahl(late)} % der Abfahrten sind mindestens 3 Minuten zu spät, "
+                f"bei Regen und trockenem Wetter im Vergleich, nach Tageszeit, dazu Live-Karte und Wetter.")
+        h = kopf(titel, desc, url, {"@context": "https://schema.org", "@type": "WebPage", "name": titel, "url": url, "description": desc, "inLanguage": "de"})
+        h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{e(nm)} in Hamburg: Wie pünktlich ist sie?</h1>\n'
+        h += f'<p class="sub">{e(art)} · {zahl(n)} Abfahrten gemessen, {e(zr)}</p>\n'
+        h += (f'<p class="lead"><b>{zahl(late)} %</b> der Abfahrten der {e(nm)} waren mindestens 3 Minuten zu spät, im Schnitt '
+              f'{"+" if d >= 0 else "−"}{zahl(abs(d), 1)} Minuten. Unter {len(alle)} gemessenen Linien in Hamburg ist sie die {rang[id(l)]}.-pünktlichste.</p>\n')
+        # Wetter
+        reihe = []
+        for w in WXN:
+            nw, lw, dw = stat(l, lambda c, w=w: c[0] == w)
+            if nw >= 20:
+                reihe.append((w, nw, lw, dw))
+        if reihe:
+            tr = next((x for x in reihe if x[0] == "trocken"), None)
+            rows = "".join(f'<tr><th scope=row>{ {"trocken": "☀️ Trocken", "nass": "🌧️ Regen", "schnee": "❄️ Schnee", "hitze": "🔥 Hitze"}[w]}</th>'
+                           f'<td class="n">{zahl(lw)} %</td><td class="n">{"+" if dw >= 0 else "−"}{zahl(abs(dw), 1)} min</td><td class="n">{zahl(nw)}</td></tr>'
+                           for w, nw, lw, dw in reihe)
+            satz = ""
+            na = next((x for x in reihe if x[0] == "nass"), None)
+            if tr and na:
+                diff = na[2] - tr[2]
+                satz = (f'<p>Bei Regen ist die {e(nm)} {"unpünktlicher" if diff > 1 else "pünktlicher" if diff < -1 else "etwa genauso pünktlich"}: '
+                        f'{zahl(na[2])} % zu spät gegen {zahl(tr[2])} % bei trockenem Wetter.</p>')
+            h += (f'<section id="wetter"><h2>Pünktlichkeit der {e(nm)} nach Wetter</h2>{satz}<table><thead><tr><th></th><th class="n">zu spät</th>'
+                  f'<th class="n">im Schnitt</th><th class="n">Abfahrten</th></tr></thead><tbody>{rows}</tbody></table>'
+                  f'{f"<h3>Wetter in Hamburg jetzt</h3>{hhw}" if hhw else ""}</section>\n')
+        rz = []
+        for tb, tn in TB.items():
+            nt, lt, dt_ = stat(l, lambda c, tb=tb: c[1] == tb)
+            if nt >= 20:
+                rz.append(f'<li>{e(tn)}: <b>{zahl(lt)} %</b> zu spät ({zahl(nt)} Abfahrten)</li>')
+        if rz:
+            h += f'<section><h2>Nach Tageszeit</h2><ul class="liste">{"".join(rz)}</ul></section>\n'
+        h += (f'<p class="cta"><a href="/?linie={e(l["l"])}">{e(nm)} live auf der Karte</a> <a href="/heatmap.html">Wo Busse und Bahnen Zeit verlieren</a> '
+              f'<a href="/rangliste.html">Rangliste aller Linien</a></p>\n')
+        h += '<p class="mute quelle">Gemessen von Staucast aus Fahrplan und Echtzeitdaten (DELFI, über den eigenen Routing-Server), Wetter Deutscher Wetterdienst über Bright Sky.</p>\n'
+        h += fuss("Andere Linien in Hamburg", links(l))
+        pfade.append(schreibe(out, f"linie/{sl(l)}/index.html", h))
+    titel = "Pünktlichkeit der Hamburger Linien: U-Bahn, S-Bahn und Busse"
+    desc = "Wie pünktlich sind U-Bahn, S-Bahn, MetroBus und Busse in Hamburg? Verspätungen je Linie, bei Regen und trockenem Wetter."
+    h = kopf(titel, desc, f"{SITE}/linie/")
+    zeilen = "".join(f'<li><a href="/linie/{sl(l)}/">{e(l["l"])}</a> <span class="mute">{zahl(late)} %</span></li>' for l, n, late, d in reihen)
+    h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{titel}</h1><p class="lead">{desc} Zahl = Anteil der Abfahrten mindestens 3 Minuten zu spät.</p><ul class="spalten">{zeilen}</ul>\n'
+    h += fuss("Mehr", "")
+    pfade.append(schreibe(out, "linie/index.html", h))
+    return pfade
+
+
+def schreibe(out, rel, text):
+    p = os.path.join(out, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return "/" + rel[: -len("index.html")]
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "."
+    st = staedte()
+    ab_jetzt = hole("autobahn.json")
+    ab_stadt = {s[1]: hole(f"autobahn-stadt/{s[1]}.json") for s in st}
+    rl = hole("rangliste.json") or {}
+    wetter = rl.get("wetter")
+    sb = hole("stadtbaustellen.json")
+    try:
+        hm = json.load(open(os.path.join(HERE, "data", "heatmap.json"), encoding="utf-8"))
+    except Exception:
+        hm = None
+    pfade = []
+    if any(ab_stadt.values()) or ab_jetzt:
+        pfade += autobahnen(out, st, ab_jetzt, ab_stadt, wetter)
+    if sb:
+        pfade += baustellen(out, st, sb, wetter, ab_stadt)
+    pfade += linien(out, hm, wetter)
+    sm = os.path.join(out, "sitemap.xml")
+    if os.path.abspath(out) != HERE and os.path.exists(sm):
+        t = open(sm, encoding="utf-8").read()
+        neu = "".join(f"  <url><loc>{SITE}{p}</loc><changefreq>hourly</changefreq><priority>{'0.6' if p.count('/') <= 2 else '0.7'}</priority></url>\n"
+                      for p in pfade if f"<loc>{SITE}{p}</loc>" not in t)
+        open(sm, "w", encoding="utf-8", newline="\n").write(t.replace("</urlset>", neu + "</urlset>"))
+    print(len(pfade), "Themenseiten:", sum(p.startswith("/autobahn/") for p in pfade), "Autobahn,",
+          sum(p.startswith("/baustellen/") for p in pfade), "Baustellen,", sum(p.startswith("/linie/") for p in pfade), "Linien")
+
+
+if __name__ == "__main__":
+    main()

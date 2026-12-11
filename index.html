@@ -21,6 +21,7 @@
 <meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://staucast.de/#website", "url": "https://staucast.de/", "name": "Staucast", "inLanguage": "de"}, {"@type": "WebApplication", "name": "Staucast", "url": "https://staucast.de/", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": "Live-Karte für Hamburg: alle Busse und Bahnen in Echtzeit, Verspätungen, Stau, Baustellen und Parkhäuser – kostenlos und ohne Anmeldung.", "inLanguage": "de", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "areaServed": {"@type": "City", "name": "Hamburg"}, "image": "https://staucast.de/og.png"}]}</script>
+<script>{const l=new URLSearchParams(location.search).get('linie');if(l)try{localStorage.setItem('staucast.gebiet',JSON.stringify({m:'hh'}))}catch(e){}}</script>
 <script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
@@ -236,6 +237,7 @@ $('lineQ').addEventListener('input',e=>{const v=lineTokens(e.target.value);lineS
   if(!ps.length){status(`${names}: gerade keine Fahrt unterwegs`);return}
   status(`${names}: ${ps.length} ${ps.length===1?'Fahrzeug':'Fahrzeuge'} unterwegs`);
   map.fitBounds(L.latLngBounds(ps.map(p=>p.ll)),{paddingTopLeft:[innerWidth>700?440:30,40],paddingBottomRight:[40,40],maxZoom:15})},350)});
+{const l=new URLSearchParams(location.search).get('linie');if(l){$('lineQ').value=l;setTimeout(()=>$('lineQ').dispatchEvent(new Event('input')),1500)}}
 $('markLate').onchange=()=>drawVehicles();
 const status=(t,err)=>{const s=$('status');s.textContent=t;s.classList.toggle('err',!!err)};
 
