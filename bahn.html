@@ -182,6 +182,11 @@ const map=L.map('map',{preferCanvas:true,zoomControl:false,zoomSnap:.25});
 // ganz Deutschland neben dem Menü (Handy: über dem Menü unten); vor dem Kartenhintergrund setzen, der braucht einen Ausschnitt
 const DE=L.latLngBounds([47.3,5.9],[55.05,15.0]);
 map.fitBounds(DE,innerWidth>600?{paddingTopLeft:[410,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,8],paddingBottomRight:[8,Math.round(innerHeight*.55)]});
+// Stadtwahl: zur gewählten Stadt zoomen (Bahnhöfe drumherum bleiben sichtbar)
+const PADB=innerWidth>600?{paddingTopLeft:[410,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,8],paddingBottomRight:[8,Math.round(innerHeight*.55)]};
+const gebietKarte=a=>{if(!a)return;const c=a.m==='hh'?[53.55,10.0]:a.c;if(a.m==='de'||!c)map.fitBounds(DE,PADB);else map.fitBounds(L.latLng(c).toBounds(60000),PADB)};
+try{const a=JSON.parse(localStorage.getItem('staucast.gebiet'));if(a&&a.m!=='hh'&&a.m!=='ich')gebietKarte(a)}catch(e){}
+addEventListener('staucast:gebiet',e=>{e.preventDefault();gebietKarte(e.detail)});
 L.control.zoom({position:'topright'}).addTo(map);
 HHBase(map,{dark});
 
@@ -283,6 +288,7 @@ fetch('data/bahn.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.s
  draw()}).catch(e=>{$('meta').textContent='Auswertung noch nicht da ('+e.message+').'});
 }
 </script>
+<script src="stadtwahl.js" defer></script>
 <script src="zaehler.js" defer></script>
 </body>
 </html>

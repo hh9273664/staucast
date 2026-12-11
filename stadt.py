@@ -205,6 +205,7 @@ def seite(stadt, info, d, alle):
 </main>
 <script>window.STADT={cfg}</script>
 <script src="/stadt.js" defer></script>
+<script src="/stadtwahl.js" defer></script>
 <script src="/zaehler.js" defer></script>
 </body>
 </html>

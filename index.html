@@ -59,6 +59,7 @@ label.row svg{flex:none}
 .src summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
 .src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
 [hidden]{display:none!important}
+.hh-hinweis{font-size:12px;color:var(--mute);margin:8px 0 0}
 button.tog{position:absolute;right:12px;top:66px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px Archivo,system-ui;cursor:pointer}
 .panel.min .body{display:none}.panel.min{padding-bottom:10px}
 #modes{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
@@ -125,7 +126,7 @@ details.more .grp:first-of-type{border-top:0}
 .pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1;text-align:center;padding:6px 4px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 </style>
 </head>
-<body>
+<body data-seite="live">
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel" id="panel">
  <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./" aria-current="page">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a></nav>
@@ -138,7 +139,8 @@ details.more .grp:first-of-type{border-top:0}
   <div class="grp"><h2>Was soll die Karte zeigen?</h2><div id="modes"></div>
    <label class="row"><input type="checkbox" id="markLate"> Verspätete hervorheben (ab 3 min) <span class="n" id="lateN"></span></label></div>
   <details class="more" id="more"><summary>Weitere Ebenen <span class="n" id="moreN"></span></summary>
-  <div class="grp"><h2>Verkehrslage (Straße)</h2>
+  <p class="hh-hinweis" hidden>Verkehrslage, Baustellen, Polizei-Meldungen und Parkhäuser gibt es nur für Hamburg.</p>
+  <div class="grp nur-hh"><h2>Verkehrslage (Straße)</h2>
    <label class="row"><input type="checkbox" id="trafficOn"> Verkehrslage anzeigen <span class="n" id="trafficN"></span></label>
    <div id="tlegend"></div>
    <label class="row"><input type="checkbox" id="onlyJam" checked> Nur dichten bis gestauten Verkehr</label>
@@ -146,7 +148,7 @@ details.more .grp:first-of-type{border-top:0}
    <label class="row"><input type="checkbox" id="rwOn"> Baustellen <span class="n" id="rwN"></span></label>
    <label class="row"><input type="checkbox" id="evOn" checked> Fußballspiele (14 Tage) <span class="n" id="evN"></span></label>
   </div>
-  <div class="grp"><h2>Parken</h2>
+  <div class="grp nur-hh"><h2>Parken</h2>
    <label class="row"><input type="checkbox" id="parkOn"> Parkhäuser, freie Plätze <span class="n" id="parkN"></span></label>
   </div>
   <div class="grp"><h2>Wetter</h2>
@@ -319,7 +321,15 @@ HHAbfahrten(map,{TR,catOf:V.catOf,badge:V.badge,an:()=>$('stopsOn').checked,beim
 $('stopsOn').addEventListener('change',()=>map.fire('moveend'));
 // ---- gewähltes Gebiet auf der Karte zeigen
 const areaLayer=L.layerGroup().addTo(map);
-const onArea=a=>{areaLayer.clearLayers();
+// Hamburg-Ebenen nur zeigen, wenn das Gebiet in Hamburg liegt; Untertitel nennt das Gebiet
+const inHHc=c=>c&&c[0]>53.39&&c[0]<53.74&&c[1]>9.73&&c[1]<10.33;
+function gebietUI(a){const hh=a.m==='hh'||(a.m!=='de'&&inHHc(a.c));
+ for(const g of document.querySelectorAll('.nur-hh')){g.hidden=!hh;if(!hh)for(const c of g.querySelectorAll('input[type=checkbox]:checked'))if(c.id!=='onlyJam'&&c.id!=='evOn'){c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))}}
+ document.querySelector('.hh-hinweis').hidden=hh;
+ const n=a.m==='hh'?'Hamburg':a.m==='de'?'ganz Deutschland':a.m==='ich'?'deiner Nähe':a.name;
+ document.querySelector('.panel .sub').textContent=hh?'Busse, Bahnen und Straßen in Hamburg, live':`Busse und Bahnen in ${n}, live`;
+ $('map').setAttribute('aria-label','Karte '+(hh?'Hamburg':n))}
+const onArea=a=>{areaLayer.clearLayers();gebietUI(a);
  if(a.m==='hh')map.setView([53.5511,9.9937],12);
  else if(a.m==='de')map.fitBounds([[47.3,5.9],[55.0,15.0]]);
  else if(a.c){const c=L.circle(a.c,{radius:a.r*1000,color:'#2f81f7',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(areaLayer);map.fitBounds(c.getBounds(),{padding:[20,20]})}};
@@ -338,6 +348,7 @@ loadTraffic();
 setInterval(loadTraffic,5*60e3);setInterval(loadRentals,2*60e3);
 }
 </script>
+<script src="stadtwahl.js" defer></script>
 <script src="zaehler.js" defer></script>
 </body>
 </html>

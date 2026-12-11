@@ -130,6 +130,10 @@ const wxKind=(p,cond,temp)=>{const wet=(p||0)>=.1||WET.has(cond);if(cond==='snow
 const WXN={trocken:{ic:'☀',name:'Trocken',bei:'bei Trockenheit',cls:''},nass:{ic:'🌧',name:'Regen',bei:'bei Regen',cls:' wet'},schnee:{ic:'❄',name:'Schnee, Glätte',bei:'bei Schnee',cls:' snow'},hitze:{ic:'🔥',name:'Hitze',bei:'bei Hitze',cls:' heat'}};
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const map=L.map('map',{zoomControl:false}).setView([53.56,10.0],12);
+// Stadtwahl: Karte (und damit die Ortssuche) auf die gewählte Stadt stellen
+const gebietKarte=a=>{if(!a)return;if(a.m==='de')map.fitBounds([[47.3,5.9],[55.0,15.0]]);else if(a.m==='hh')map.setView([53.56,10.0],12);else if(a.c)map.setView(a.c,12)};
+try{const a=JSON.parse(localStorage.getItem('staucast.gebiet'));if(a&&a.m!=='ich'&&!new URLSearchParams(location.search).has('von'))gebietKarte(a)}catch(e){}
+addEventListener('staucast:gebiet',e=>{e.preventDefault();if(e.detail.m==='ich'&&e.detail.c)map.setView(e.detail.c,13);else gebietKarte(e.detail)});
 L.control.zoom({position:'topright'}).addTo(map);
 HHBase(map,{dark});
 const routeLayer=L.layerGroup().addTo(map),pinLayer=L.layerGroup().addTo(map);
@@ -400,6 +404,7 @@ function drawRoutes(sel){
 {const v=new URLSearchParams(location.search).get('von'),m=v&&v.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(.{1,80})$/);
  if(m){const lat=+m[1],lon=+m[2];if(lat>47&&lat<55.2&&lon>5.5&&lon<15.5){setPt('A',lat,lon,m[3]);map.setView([lat,lon],12);$('qB').focus()}}}
 </script>
+<script src="stadtwahl.js" defer></script>
 <script src="zaehler.js" defer></script>
 </body>
 </html>

@@ -49,6 +49,7 @@ window.HHJetzt = function (el, o) {
     // beim eigenen Standort nur die Wahl merken, nie die Koordinaten
     const a = { m: A.m, r: A.r }; if (A.m === 'ort') { a.c = A.c; a.name = A.name }
     try { localStorage.setItem('staucast.gebiet', JSON.stringify(a)) } catch (e) {}
+    window.dispatchEvent(new CustomEvent('staucast:gebiet-intern', { detail: a }));
   }
   const hhArt = () => A.m === 'hh' || (A.m !== 'de' && inHH(A.c));
   const gebietName = () => A.m === 'hh' ? 'Hamburg' : A.m === 'de' ? 'Deutschland' : A.m === 'ich' ? `Um dich, ${A.r} km` : `${A.name}, ${A.r} km`;
@@ -236,7 +237,7 @@ window.HHJetzt = function (el, o) {
     el.querySelector('.j-rad').hidden = !(A.m === 'ich' || A.m === 'ort');
   }
   // erst die Karte zum Gebiet bewegen, dann laden (das Wetter für Deutschland gilt der Kartenmitte)
-  function neu() { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c }); S.tr = null; if (hhArt() && !S.rd) run('rd', road); render(); run('tr', transit); run('wx', weather) }
+  function neu() { merken(); kopf(); o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name }); S.tr = null; if (hhArt() && !S.rd) run('rd', road); render(); run('tr', transit); run('wx', weather) }
   function ichHolen() {
     if (!navigator.geolocation) { A.c = null; neu(); return }
     S.tr = null; render();
@@ -284,7 +285,7 @@ window.HHJetzt = function (el, o) {
   hP.then(render);
   if (A.m === 'ich') ichHolen(); else run('tr', transit);
   run('rd', road); run('wx', weather); run('ev', events);
-  if (A.m !== 'hh') setTimeout(() => o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c }), 0);
+  if (A.m !== 'hh') setTimeout(() => o.onArea && o.onArea({ m: A.m, r: A.r, c: A.c, name: A.name }), 0);
   setInterval(() => visible() && run('tr', transit), 3 * 60e3);
   setInterval(() => visible() && run('rd', road), 5 * 60e3);
   setInterval(() => visible() && run('wx', weather), 15 * 60e3);
@@ -292,5 +293,9 @@ window.HHJetzt = function (el, o) {
   document.addEventListener('visibilitychange', () => { if (visible() && S.tr?.t && Date.now() - S.tr.t > 3 * 60e3) { run('tr', transit); run('rd', road) } });
   // bei "Deutschland" folgt das Wetter der Kartenmitte
   let kw; const kartenWetter = () => { if (A.m !== 'de') return; clearTimeout(kw); kw = setTimeout(() => run('wx', weather), 1200) };
+  // Stadtwahl oben: Gebiet übernehmen (bei "Mein Standort" kommt die Position gleich mit)
+  window.addEventListener('staucast:gebiet', e => { const a = e.detail; e.preventDefault(); zu();
+    A = a.m === 'ort' ? { m: 'ort', r: a.r || A.r, c: a.c, name: a.name } : { m: a.m, r: a.r || A.r, c: a.c };
+    if (A.m === 'ich' && !A.c) { kopf(); ichHolen() } else neu() });
   return { render, kartenWetter };
 };
