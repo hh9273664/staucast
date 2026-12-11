@@ -109,7 +109,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   <li>Feiertage und Schulferien: <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a>, gemeinfrei</li>
   <li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li>
  </ul></details>
- <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+ <details class="staedte-box" style="font-size:12px;margin-top:8px"><summary style="cursor:pointer;opacity:.75">Zugverspätungen in anderen Städten</summary><p style="line-height:1.8;margin:6px 0 0"><a href="stadt/augsburg/">Augsburg</a> · <a href="stadt/berlin/">Berlin</a> · <a href="stadt/bremen/">Bremen</a> · <a href="stadt/cottbus/">Cottbus</a> · <a href="stadt/dortmund/">Dortmund</a> · <a href="stadt/dresden/">Dresden</a> · <a href="stadt/duesseldorf/">Düsseldorf</a> · <a href="stadt/erfurt/">Erfurt</a> · <a href="stadt/flensburg/">Flensburg</a> · <a href="stadt/frankfurt/">Frankfurt</a> · <a href="stadt/freiburg/">Freiburg</a> · <a href="stadt/fulda/">Fulda</a> · <a href="stadt/greifswald/">Greifswald</a> · <a href="stadt/goettingen/">Göttingen</a> · <a href="stadt/halle-saale/">Halle (Saale)</a> · <a href="stadt/hamburg/">Hamburg</a> · <a href="stadt/hannover/">Hannover</a> · <a href="stadt/hof/">Hof</a> · <a href="stadt/kassel/">Kassel</a> · <a href="stadt/kempten/">Kempten</a> · <a href="stadt/kiel/">Kiel</a> · <a href="stadt/koblenz/">Koblenz</a> · <a href="stadt/koeln/">Köln</a> · <a href="stadt/leipzig/">Leipzig</a> · <a href="stadt/magdeburg/">Magdeburg</a> · <a href="stadt/mannheim/">Mannheim</a> · <a href="stadt/muenchen/">München</a> · <a href="stadt/muenster/">Münster</a> · <a href="stadt/nuernberg/">Nürnberg</a> · <a href="stadt/oldenburg/">Oldenburg</a> · <a href="stadt/osnabrueck/">Osnabrück</a> · <a href="stadt/passau/">Passau</a> · <a href="stadt/regensburg/">Regensburg</a> · <a href="stadt/rostock/">Rostock</a> · <a href="stadt/saarbruecken/">Saarbrücken</a> · <a href="stadt/schwerin/">Schwerin</a> · <a href="stadt/stuttgart/">Stuttgart</a> · <a href="stadt/trier/">Trier</a> · <a href="stadt/ulm/">Ulm</a> · <a href="stadt/wuerzburg/">Würzburg</a></p></details>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75">Keine Cookies, kein Tracking. <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
 </aside>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/maplibre-gl.js"></script>
@@ -395,6 +396,9 @@ function drawRoutes(sel){
  if(all.length)map.fitBounds(L.latLngBounds(r.pts.length?r.pts:all),innerWidth>600?{paddingTopLeft:[440,40],paddingBottomRight:[60,40],maxZoom:15}:{paddingTopLeft:[30,30],paddingBottomRight:[30,innerHeight*.6],maxZoom:15});
 }
 }
+// Start vorbelegen, z. B. von den Stadtseiten: route.html?von=48.1402,11.5583,München%20Hbf
+{const v=new URLSearchParams(location.search).get('von'),m=v&&v.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(.{1,80})$/);
+ if(m){const lat=+m[1],lon=+m[2];if(lat>47&&lat<55.2&&lon>5.5&&lon<15.5){setPt('A',lat,lon,m[3]);map.setView([lat,lon],12);$('qB').focus()}}}
 </script>
 <script src="zaehler.js" defer></script>
 </body>

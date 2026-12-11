@@ -138,6 +138,8 @@ jobs:
           [ -f data/unfaelle.json ] && cp data/unfaelle.json _site/data/ || true
           [ -f data/jetzt.json ] && cp data/jetzt.json _site/data/ || true
           [ -f data/bahn.json ] && cp data/bahn.json _site/data/ || true
+          # Stadtseiten (/stadt/<name>/) aus der Bahn-Auswertung, dazu Einträge in der Sitemap
+          [ -f data/bahn.json ] && python stadt.py _site || echo "Stadtseiten übersprungen"
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.auswerten.outputs.neu == 'true'

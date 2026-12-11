@@ -2,6 +2,8 @@
 // Verwaltung des Besuchszählers. Beim ersten Aufruf legst du mit dem Einrichtungscode aus geheim.php ein Passwort fest.
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
+// läuft auch mit einer älteren lib.php ohne Schwelle (dann wird die Zahl wie bisher immer gezeigt)
+if (!defined('SCHWELLE')) { define('SCHWELLE', 0); }
 
 session_set_cookie_params(['lifetime' => 0, 'path' => rtrim(str_replace(chr(92), '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
 session_name('sc_admin');
@@ -86,12 +88,13 @@ details{margin-top:28px}
     // Besuche je Tag, letzte 30 Tage
     $s = $db->prepare('SELECT day, SUM(visits) v, SUM(views) a FROM hits WHERE day >= ? GROUP BY day'); $s->execute([$tage(29)]);
     $proTag = []; foreach ($s as $r) { $proTag[$r['day']] = [(int)$r['v'], (int)$r['a']]; }
-    $max = max(1, ...array_map(fn($x) => $x[0], $proTag ?: [[1, 1]]));
+    // Schlüssel sind Datumstexte: nicht mit ... entpacken (PHP würde sie als benannte Argumente lesen und abbrechen)
+    $max = max(array_merge([1], array_map(fn($x) => $x[0], array_values($proTag))));
     $s = $db->prepare('SELECT page, SUM(views) a, SUM(visits) v FROM hits WHERE day >= ? GROUP BY page ORDER BY a DESC'); $s->execute([$tage(29)]);
     $seiten = $s->fetchAll(PDO::FETCH_ASSOC);
     $s = $db->prepare('SELECT host, SUM(n) n FROM refs WHERE day >= ? GROUP BY host ORDER BY n DESC LIMIT 15'); $s->execute([$tage(29)]);
     $refs = $s->fetchAll(PDO::FETCH_ASSOC);
-    $zeigen = cfg($db, 'zeigen', '1') === '1';
+    $zeigen = (cfg($db, 'zeigen') ?? '1') === '1';
     $gesamt = (int)$db->query('SELECT COALESCE(SUM(visits), 0) FROM hits')->fetchColumn();
     $wartet = $zeigen && $gesamt < SCHWELLE;
     $NAMEN = ['live' => 'Live-Karte', 'route' => 'Route', 'heatmap' => 'Heatmap', 'impressum' => 'Impressum', 'datenschutz' => 'Datenschutz'];

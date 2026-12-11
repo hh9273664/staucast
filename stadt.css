@@ -1,0 +1,57 @@
+/* Stadtseiten: ruhige Dokumentseite im Stil von Impressum und Datenschutz, mit Live-Kästen */
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--red:#e4002b;--ok:#2ea836;--mid:#f39200;--card:light-dark(#f6f7f9,#151a21)}
+h1{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+h1 .logo{flex:none}
+.sub{margin:0 0 14px;color:var(--mute);font-weight:600}
+h3{font-size:16px;margin:20px 0 4px}
+.lead{font-size:17px}
+section{margin-top:26px}
+.live{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 16px 14px}
+.live h2{margin-top:12px}
+.wx{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.wx .gross{font:800 34px/1 Archivo,system-ui}
+.wx .ic{font-size:34px;line-height:1}
+.warn{margin:10px 0 0;padding:8px 10px;border-radius:8px;border-left:5px solid var(--c);background:light-dark(#fff,#0e1116)}
+.kennz{font-size:15px;margin:6px 0 10px}
+.kennz b{font-size:20px}
+.dep{list-style:none;padding:0;margin:0}
+.dep li{display:grid;grid-template-columns:52px 74px 1fr auto;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);margin:0}
+.dep .z{font-variant-numeric:tabular-nums;font-weight:700}
+.dep .z s{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.l{display:inline-block;min-width:44px;text-align:center;padding:1px 6px;border-radius:9px;background:var(--b,#5b6470);color:#fff;font-weight:700;font-size:13px;white-space:nowrap}
+.dep .st{font-size:13px;text-align:right;white-space:nowrap}
+.dep .spaet{color:var(--red);font-weight:700}.dep .ok{color:var(--ok)}
+.dep .gl{color:var(--mute);font-size:12px;display:block}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.cta a{display:inline-block;margin-top:18px;padding:10px 14px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}
+.quelle{margin-top:26px}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:6px}
+footer h2{font-size:15px}
+.staedte{font-size:14px;line-height:1.9}
+.staedte a{text-decoration:none;color:var(--mute)}.staedte a:hover,.staedte a[aria-current]{color:var(--ink);text-decoration:underline}
+.spalten{columns:3 160px;padding-left:18px}
+@media(max-width:520px){.dep li{grid-template-columns:46px 70px 1fr;}.dep .st{grid-column:3;text-align:left}}
+.tabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.tabs button{font:600 14px Archivo,system-ui;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs button:disabled{opacity:.4;cursor:default}
+.std{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:12px}
+.std div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:8px;font-size:12px;color:var(--mute)}
+.std div.nass{background:light-dark(#e6f0fb,#14243a)}
+.std b{color:var(--ink);font-size:14px}.std small{font-size:11px;min-height:13px;color:#3d8bd9}
+.std span[aria-hidden]{font-size:20px;line-height:1.1}
+.wkarten{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 4px}
+.wk{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.wk .i{font-size:20px}.wk .t{font-size:13px;color:var(--mute);font-weight:600}
+.wk b{font:800 24px/1.1 Archivo,system-ui}.wk small{font-size:12px;color:var(--mute)}
+.wk.g b{color:var(--ok)}.wk.y b{color:var(--mid)}.wk.r b{color:var(--red)}
+.wk[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.wk:disabled{opacity:.5;cursor:default}
+.wk .jetzt{position:absolute;top:8px;right:8px;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--accent);color:#fff}
+.wk-hinweis{margin-top:4px;font-size:13px}
+body[data-wx=t] .w-t,body[data-wx=n] .w-n,body[data-wx=s] .w-s,body[data-wx=w] .w-w{background:light-dark(#fdf1f2,#2a1418);font-weight:700}
+#puenktlich{scroll-margin-top:12px}
+@media(max-width:520px){.wkarten{grid-template-columns:repeat(2,1fr)}}
