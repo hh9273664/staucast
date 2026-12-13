@@ -116,6 +116,20 @@ details.opt>summary::-webkit-details-marker{display:none}
 details.opt>summary::before{content:'▸';color:var(--mute);font-size:11px}details.opt[open]>summary::before{content:'▾'}
 details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font-size:12px;text-align:right}
 .pnav{display:flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:light-dark(#eef0f3,#1a1f27)}.pnav a{flex:1 1 auto;white-space:nowrap;text-align:center;padding:6px 3px;border-radius:7px;color:var(--mute);font:600 13px Archivo,system-ui;text-decoration:none}.pnav a:hover{color:var(--ink)}.pnav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}.pnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#wxBox .seg button{padding:0 8px}
+.wbtn{width:100%;margin:6px 0 2px;min-height:40px;border-radius:10px;border:1.5px solid var(--rain);background:light-dark(#f2f6fb,#141b25);color:var(--ink);font:700 14px Archivo,system-ui;cursor:pointer;text-align:left;padding:0 12px}
+.wbtn:hover{border-color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr) 44px;gap:4px;margin:10px 0 4px}
+.steps button{min-height:52px;padding:4px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 12px/1.2 Archivo,system-ui;cursor:pointer}
+.steps button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.steps .play{font-size:18px;border-color:var(--accent);color:var(--accent)}
+.steps .play[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.wtab{display:grid;grid-template-columns:96px repeat(4,1fr);gap:3px 4px;font-size:12px;margin:10px 0;align-items:end}
+.wtab .h{color:var(--mute);text-align:center;font-size:16px}
+.wtab .k{color:var(--mute);align-self:center}
+.wtab .c{text-align:center;border-radius:6px;padding:4px 0 3px;font:700 13px Archivo,system-ui;font-variant-numeric:tabular-nums;position:relative}
+.wtab .c i{display:block;height:4px;border-radius:2px;margin:3px 6px 0;background:var(--accent);opacity:.7}
+.wtab .c.on{background:light-dark(#eef2f7,#1b2330);outline:1.5px solid var(--ink)}
 </style>
 </head>
 <body>
@@ -133,9 +147,13 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
  <p class="q-now" id="qNow"></p>
  <div class="find" id="answer" aria-live="polite" hidden></div>
  <div id="filters">
-  <details class="opt nur-experte" id="fine"><summary>Genauer einstellen <span class="cur" id="fineCur"></span></summary>
+  <div id="wxBox">
   <p class="lab">Wetter</p>
-  <div class="seg" data-f="wx"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="trocken" aria-pressed="false">Trocken</button><button data-v="nass" aria-pressed="false">Regen</button><button data-v="schnee" aria-pressed="false">Schnee, Glätte</button><button data-v="hitze" aria-pressed="false">Hitze</button><button data-v="diff" aria-pressed="false">Regen minus trocken</button></div>
+  <div class="seg" data-f="wx"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="trocken" aria-pressed="false" title="Trocken">☀️</button><button data-v="nass" aria-pressed="false" title="Regen">🌧️ Regen</button><button data-v="schnee" aria-pressed="false" title="Schnee, Glätte">❄️ Schnee</button><button data-v="hitze" aria-pressed="false" title="Hitze ab 28 °C">🔥</button></div>
+  <label class="live" id="cmpL" hidden><input type="checkbox" id="cmpOn"> <span id="cmpT">Mit trockenem Wetter vergleichen</span></label>
+  <button class="wbtn" id="toWechsel">▶ Wenn das Wetter umschlägt: Was passiert?</button>
+  </div>
+  <details class="opt nur-experte" id="fine"><summary>Genauer einstellen <span class="cur" id="fineCur"></span></summary>
   <p class="lab">Tageszeit</p>
   <div class="seg" data-f="tb"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="frueh" aria-pressed="false">6–9</button><button data-v="tag" aria-pressed="false">9–15</button><button data-v="abend" aria-pressed="false">15–19</button><button data-v="nacht" aria-pressed="false">Nacht</button></div>
   <p class="lab">Tage</p>
@@ -146,6 +164,20 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <p class="warn nur-experte" id="warn"></p>
   <p class="lab" id="topLab">Größter Zeitverlust (Halt zu Halt)</p>
   <ol class="top kurz" id="top"></ol>
+ </div>
+ <div id="wechsel" hidden>
+  <div class="seg" data-f="wk"><button data-v="r" aria-pressed="true">🌧️ Regen setzt ein</button><button data-v="s" aria-pressed="false">❄️ Schnee, Glätte</button></div>
+  <div class="steps" id="steps" role="group" aria-label="Phase"></div>
+  <div class="find" id="wFind" aria-live="polite">Lade Auswertung …</div>
+  <div class="wtab" id="wTab"></div>
+  <p class="lab">Karte zeigt</p>
+  <div class="seg" data-f="wl"><button data-v="bus" aria-pressed="true">🚌 Busse</button><button data-v="stau" aria-pressed="false">🚗 Straße</button></div>
+  <p class="lab">Tageszeit</p>
+  <div class="seg" data-f="wtb"><button data-v="alle" aria-pressed="true">Alle</button><button data-v="frueh" aria-pressed="false">6–9</button><button data-v="tag" aria-pressed="false">9–15</button><button data-v="abend" aria-pressed="false">15–19</button><button data-v="nacht" aria-pressed="false">Nacht</button></div>
+  <div class="scale" id="wScale"></div>
+  <p class="lab" id="wTopLab"></p>
+  <ol class="top kurz" id="wTop"></ol>
+  <p class="warn" id="wNote"></p>
  </div>
  <div id="rad" hidden>
   <div class="find" id="radFind"></div>
@@ -209,7 +241,7 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
 <script src="roadworks.js"></script>
 <script>
 const von10=p=>{const k=Math.round(p/10);return k<=0?'weniger als 1 von 10':k>=10?'fast 10 von 10':`etwa ${k} von 10`};
-const WXI={trocken:'☀️',Regen:'🌧️',Schnee:'❄️','Schnee, Glätte':'❄️',Hitze:'🔥',nass:'🌧️'};
+const WXI={trocken:'☀️',Regen:'🌧️',Schnee:'❄️','Schnee, Glätte':'❄️',Hitze:'🔥',nass:'🌧️',schnee:'❄️',hitze:'🔥'};
 const KICON=[[/Straß|Stau/,'🚗'],[/Bus|Abfahrt|Linie|Fahrplan/,'🚌'],[/Parkh|Auslastung/,'🅿️'],[/Unfäll|Rad/,'🚲']];
 const numOf=x=>{const m=String(x).replace(/<[^>]*>/g,'').replace(/\./g,'').replace(',','.').match(/-?\d+(\.\d+)?/);return m?Math.abs(+m[0])*(/\d\s*min/.test(x)?60:1):0};
 // Kennzahl-Kachel. Paare „a / b“ mit Beschriftung „… trocken / Regen“ werden zu zwei Balken mit Wetter-Symbol.
@@ -236,7 +268,7 @@ const map=L.map('map',{preferCanvas:true,zoomControl:false}).setView([53.56,10.0
 L.control.zoom({position:'topright'}).addTo(map);
 HHBase(map,{dark});
 const rend=L.canvas({padding:.3}),layer=L.layerGroup().addTo(map);
-const st={view:'bus',wx:'alle',tb:'alle',dt:'alle',ustr:'alle',ujahr:null,ukat:'alle',utb:'alle',udt:'alle'};
+const st={view:'bus',wx:'alle',cmp:false,wk:'r',wl:'bus',wp:0,wtb:'alle',tb:'alle',dt:'alle',ustr:'alle',ujahr:null,ukat:'alle',utb:'alle',udt:'alle'};
 let D=null;
 
 // Farbskalen
@@ -252,11 +284,14 @@ const sum=(arr,ix)=>ix.reduce((s,i)=>s+(arr[i]||0),0);
 function draw(){
  layer.clearLayers();
  ans(null);
- const v=st.view;$('filters').hidden=v==='rad'||v==='unf'||v==='kfz';$('rad').hidden=v!=='rad';$('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
+ const v=st.view;$('filters').hidden=v==='rad'||v==='unf'||v==='kfz'||v==='wechsel';$('wechsel').hidden=v!=='wechsel';$('rad').hidden=v!=='rad';
+ if(v!=='wechsel')stopPlay();
+ if(v==='wechsel'){drawWechsel();return}
+ const canCmp=['nass','schnee','hitze'].includes(st.wx);$('cmpL').hidden=!canCmp;$('cmpT').textContent=`${WXI[st.wx]||''} ${BEI[st.wx]||''} mit trockenem Wetter vergleichen`;$('cmpOn').checked=st.cmp;$('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
  if(v==='kfz'){drawKfz();return}
  if(v==='rad'){drawRad();return}
  if(v==='unf'){drawUnf();return}
- CMP=st.wx==='schnee'||st.wx==='hitze'?st.wx:'nass';const diff=st.wx==='diff',I=idx(diff?'alle':st.wx),Iw=idx(CMP),Id=idx('trocken');
+ CMP=st.wx==='schnee'||st.wx==='hitze'?st.wx:'nass';const diff=isDiff(),I=idx(diff?'alle':st.wx),Iw=idx(CMP),Id=idx('trocken');
  if(v==='park'){drawPark(diff,I,Iw,Id);return}
  if(v==='punct'){drawPunct(diff,I,Iw,Id);return}
  $('topLab').textContent='Größter Zeitverlust (Halt zu Halt)';
@@ -272,15 +307,15 @@ function draw(){
    else{if(!snaps)continue;v=sum(s.j,I)/snaps;if(v<.02)continue}
    if(!best||v>best.v)best={v,s};
    const col=diff?div(v/.4):heat(v/.6),w=diff?2+Math.abs(v)*8:1.5+v*5;
-   for(const g of s.g)L.polyline(g,{renderer:rend,color:col,weight:w,opacity:.9}).bindPopup(()=>`<b>${esc(s.k||'Straße')}</b><br>`+(diff?`Stau-Anteil Regen ${fmt(sum(s.j,Iw)/snW*100)} % · trocken ${fmt(sum(s.j,Id)/snD*100)} %`:`${fmt(v*100)} % der Zeit dicht oder gestaut<br>davon zäh/gestaut ${fmt(sum(s.h,I)/snaps*100)} %`)).addTo(layer);
+   for(const g of s.g)L.polyline(g,{renderer:rend,color:col,weight:w,opacity:.9}).bindPopup(()=>`<b>${esc(s.k||'Straße')}</b><br>`+(diff?`Stau-Anteil ${WXN[CMP]} ${fmt(sum(s.j,Iw)/snW*100)} % · trocken ${fmt(sum(s.j,Id)/snD*100)} %`:`${fmt(v*100)} % der Zeit dicht oder gestaut<br>davon zäh/gestaut ${fmt(sum(s.h,I)/snaps*100)} %`)).addTo(layer);
   }
   if(best){const g=best.s.g[0],m=g[Math.floor(g.length/2)],nm=stopNear(m[0],m[1]),wo=`<a href="#" class="go">${/\d\.\d+,/.test(nm)?'an dieser Stelle (zeigen)':esc(nm)}</a>`,art=best.s.k&&best.s.k!=='unbekannt'?` (${esc(best.s.k)})`:'';
-   ans(diff?`${ctx()}Bei Regen nimmt der Stau am stärksten zu ${wo}${art}: <b>${fmt(best.v*100)} Prozentpunkte</b> mehr der Zeit dicht oder gestaut als bei trockenem Wetter.`
+   ans(diff?`${ctx()}Bei ${BEI[CMP]} nimmt der Stau am stärksten zu ${wo}${art}: <b>${fmt(best.v*100)} Prozentpunkte</b> mehr der Zeit dicht oder gestaut als bei trockenem Wetter.`
     :`${ctx()}Am häufigsten dicht oder gestaut ist ein Abschnitt ${wo}${art}: <b>${fmt(best.v*100)} % der Zeit</b>, also ${von10(best.v*100)} Stunden. Rote Linien = oft Stau.`);
    $('answer').querySelector('.go').onclick=e=>{e.preventDefault();map.fitBounds(L.latLngBounds(best.s.g.flat()),{maxZoom:16,padding:[40,40]})}}
-  $('scale').innerHTML=diff?`<span>bei Regen besser</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>schlechter</span>`:`<span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>60 %+ der Zeit dicht</span>`;
+  $('scale').innerHTML=diff?`<span>bei ${BEI[CMP]} besser</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>schlechter</span>`:`<span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>60 %+ der Zeit dicht</span>`;
  }else{
-  $('topLab').hidden=false;$('topLab').textContent=diff?'Hier bremst Regen die Busse am meisten (pro Abschnitt)':'Hier verlieren Busse am meisten Zeit (pro Abschnitt zwischen zwei Halten)';
+  $('topLab').hidden=false;$('topLab').textContent=diff?`Hier ${CMP==='schnee'?'bremsen':'bremst'} ${BEI[CMP]} die Busse am meisten (pro Abschnitt)`:'Hier verlieren Busse am meisten Zeit (pro Abschnitt zwischen zwei Halten)';
   for(const p of D.pairs){
    let v,n;
    if(diff){const cw=sum(p.c,Iw),cd=sum(p.c,Id);if(cw<minN||cd<minN)continue;v=sum(p.s,Iw)/cw-sum(p.s,Id)/cd;n=cw+cd}
@@ -288,15 +323,15 @@ function draw(){
    if(!diff&&v<5)continue;
    const col=diff?div(v/60):heat(v/120);
    L.polyline(p.g,{renderer:rend,color:col,weight:diff?3+Math.min(6,Math.abs(v)/10):2+Math.min(6,v/20),opacity:.9})
-    .bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Linien ${esc(p.l.join(', '))}<br>`+(diff?`bei Regen ${v>0?'+':''}${fmt(v)} s gegenüber trocken`:`Ø ${fmt(v)} s langsamer als Fahrplan`)+`<br><span style="opacity:.7">${n} Messungen</span>`).addTo(layer);
+    .bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Linien ${esc(p.l.join(', '))}<br>`+(diff?`bei ${BEI[CMP]} ${v>0?'+':''}${fmt(v)} s gegenüber trocken`:`Ø ${fmt(v)} s langsamer als Fahrplan`)+`<br><span style="opacity:.7">${n} Messungen</span>`).addTo(layer);
    top.push({p,v,n});
   }
   top.sort((a,b)=>b.v-a.v);top=top.slice(0,8);
-  if(top[0]){const t=top[0];ans(diff?`${ctx()}Regen bremst die Busse am stärksten <b>von ${esc(t.p.a)} nach ${esc(t.p.b)}</b> (Linie ${esc(t.p.l.slice(0,3).join(', '))}): <b>${dur(t.v)}</b> länger als bei trockenem Wetter, auf diesem einen Abschnitt.`
+  if(top[0]){const t=top[0];ans(diff?`${ctx()}${BEI[CMP]} ${CMP==='schnee'?'bremsen':'bremst'} die Busse am stärksten <b>von ${esc(t.p.a)} nach ${esc(t.p.b)}</b> (Linie ${esc(t.p.l.slice(0,3).join(', '))}): <b>${dur(t.v)}</b> länger als bei trockenem Wetter, auf diesem einen Abschnitt.`
    :`${ctx()}Am meisten Zeit verlieren Busse <b>von ${esc(t.p.a)} nach ${esc(t.p.b)}</b> (Linie ${esc(t.p.l.slice(0,3).join(', '))}): im Schnitt <b>${dur(t.v)}</b> mehr als im Fahrplan, auf diesem einen Abschnitt.`)}
   $('top').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.p.a)} → ${esc(t.p.b)}<br><span class="ln">Linie ${esc(t.p.l.slice(0,3).join(', '))} · ${fmt(t.n)} Fahrten gemessen</span></span><span class="v">${t.v>0?'+':t.v<0?'−':''}${dur(Math.abs(t.v))}</span></li>`).join('')||'<li>Noch keine Werte für diese Auswahl.</li>';
   $('top').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){const p=top[+li.dataset.i].p;map.fitBounds(L.latLngBounds(p.g),{maxZoom:16,padding:[40,40]})}};
-  $('scale').innerHTML=diff?`<span>bei Regen schneller</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>langsamer</span>`:`<span>+5 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`;
+  $('scale').innerHTML=diff?`<span>bei ${BEI[CMP]} schneller</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>langsamer</span>`:`<span>+5 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`;
  }
  // Kennzahlen
  // Stau-Anteil wie auf der Live-Karte (Mittel je Abfrage); ältere Daten ohne diese Zählung: alte Rechnung
@@ -313,6 +348,8 @@ function draw(){
 
 let CMP='nass';  // Vergleichswetter zu trocken: Regen, oder Schnee/Hitze wenn gewählt
 const WXN={trocken:'trocken',nass:'Regen',schnee:'Schnee',hitze:'Hitze'};
+const BEI={nass:'Regen',schnee:'Schnee und Glätte',hitze:'Hitze'};
+const isDiff=()=>st.cmp&&['nass','schnee','hitze'].includes(st.wx);
 const FERIEN_NOTE=' „Werktage“ heißt Montag bis Freitag außerhalb der Hamburger Schulferien; Feiertage zählen wie Wochenende.';
 function coverage(snaps){const hrs=snaps*5/60,wetH=(D.wxcount.nass||0)*5/60,h=k=>(D.wxcount[k]||0)*5/60;
  if(st.wx==='schnee'||st.wx==='hitze'){const x=h(st.wx);return x<1?`Bisher gab es keine Messung ${st.wx==='schnee'?'bei Schnee oder Glätte (Schnee, Schneeregen oder Niederschlag bis 1 °C)':'bei Hitze (ab 28 °C)'}. Sobald das Wetter in Hamburg so ist, füllt sich diese Ansicht von selbst.`:`Grundlage: ${fmt(x,1)} Stunden ${st.wx==='schnee'?'mit Schnee oder Glätte':'mit Hitze ab 28 °C'}. `+(x<6?'Das ist noch wenig, die Werte schwanken stark.':'')}
@@ -329,12 +366,12 @@ function drawPunct(diff,I,Iw,Id){
   if(diff){const w=stat(l,Iw),t=stat(l,Id);if(w.n<MIN||t.n<MIN)continue;rows.push({l,v:w.late-t.late,dd:w.d-t.d,n:w.n+t.n,w,t})}
   else{const a=stat(l,I);if(a.n<MIN)continue;rows.push({l,v:a.late,dd:a.d,n:a.n})}}
  rows.sort((a,b)=>b.v-a.v);
- {const A=all(I),r=rows[0];if(r)ans(diff?`${ctx()}Bei Regen leidet <b>Linie ${esc(r.l.l)}</b> am meisten: <b>${fmt(r.v)} Prozentpunkte</b> mehr Abfahrten mit 3 Minuten Verspätung oder mehr als bei trockenem Wetter.`
+ {const A=all(I),r=rows[0];if(r)ans(diff?`${ctx()}Bei ${BEI[CMP]} leidet <b>Linie ${esc(r.l.l)}</b> am meisten: <b>${fmt(r.v)} Prozentpunkte</b> mehr Abfahrten mit 3 Minuten Verspätung oder mehr als bei trockenem Wetter.`
   :`${ctx()}Am häufigsten zu spät ist <b>Linie ${esc(r.l.l)}</b>: <b>${fmt(r.v)} %</b> der Abfahrten, also ${von10(r.v)}, mindestens 3 Minuten. Insgesamt sind ${fmt(A.n?100-A.late:null)} % aller Abfahrten pünktlich.`)}
  const badge=l=>{const c=V.CAT[l.k]||V.CAT.B;return`<span class="lb" style="background:${c.col}">${esc(l.l)}</span>`};
- const li=(r,i)=>`<li data-i="${i}"${selLine===r.l.l?' class="sel"':''}><span>${badge(r.l)}<span class="ln">${diff?`🌧️ ${fmt(r.w.late)} % · ☀️ ${fmt(r.t.late)} % zu spät`:`im Schnitt ${r.dd>=0?'+':''}${fmt(r.dd,1)} min`} · ${fmt(r.n)} Abfahrten</span></span><span class="v">${diff&&r.v>0?'+':''}${fmt(r.v)}${diff?' Pkt':' % zu spät'}</span></li>`;
+ const li=(r,i)=>`<li data-i="${i}"${selLine===r.l.l?' class="sel"':''}><span>${badge(r.l)}<span class="ln">${diff?`${WXI[CMP]} ${fmt(r.w.late)} % · ☀️ ${fmt(r.t.late)} % zu spät`:`im Schnitt ${r.dd>=0?'+':''}${fmt(r.dd,1)} min`} · ${fmt(r.n)} Abfahrten</span></span><span class="v">${diff&&r.v>0?'+':''}${fmt(r.v)}${diff?' Pkt':' % zu spät'}</span></li>`;
  const worst=rows.slice(0,12),best=diff?[]:rows.slice(-5).reverse().filter(r=>!worst.includes(r)),list=[...worst,...best];
- $('topLab').hidden=false;$('topLab').textContent=diff?'Bei Regen am stärksten zusätzlich verspätet (Anteil ≥ 3 min)':'Unpünktlichste Linien (Anteil der Abfahrten ≥ 3 min zu spät)';
+ $('topLab').hidden=false;$('topLab').textContent=diff?`Bei ${BEI[CMP]} am stärksten zusätzlich verspätet (Anteil ≥ 3 min)`:'Unpünktlichste Linien (Anteil der Abfahrten ≥ 3 min zu spät)';
  $('top').innerHTML=(worst.map((r,i)=>li(r,i)).join('')+(best.length?`<li class="sep">Am pünktlichsten</li>`+best.map((r,i)=>li(r,worst.length+i)).join(''):''))||'<li>Noch zu wenige Messungen für diese Auswahl.</li>';
  $('top').onclick=e=>{const el=e.target.closest('li[data-i]');if(!el)return;const r=list[+el.dataset.i];selLine=selLine===r.l.l?null:r.l.l;draw();if(selLine)fitLine(selLine)};
  // Karte: Abschnitte der gewählten Linie, eingefärbt nach Zeitverlust
@@ -357,18 +394,18 @@ function drawPark(diff,I,Iw,Id){
   const a=avg(p,I),w=avg(p,Iw),d=avg(p,Id),v=diff?(w!=null&&d!=null?w-d:null):a;if(v==null)continue;
   rows.push({p,v,n:sum(p.c,diff?[...Iw,...Id]:I)});
   L.circleMarker(p.ll,{renderer:rend,radius:5+Math.sqrt(p.total||100)/4,weight:1.2,color:'#111',fillColor:diff?div(v/20):heat(v/100),fillOpacity:.92})
-   .bindPopup(`<b>${esc(p.name)}</b><br>${p.total?fmt(p.total)+' Stellplätze<br>':''}`+(diff?`bei Regen ${v>0?'+':''}${fmt(v)} Prozentpunkte voller`:`Ø ${fmt(v)} % belegt`)+
+   .bindPopup(`<b>${esc(p.name)}</b><br>${p.total?fmt(p.total)+' Stellplätze<br>':''}`+(diff?`bei ${BEI[CMP]} ${v>0?'+':''}${fmt(v)} Prozentpunkte voller`:`Ø ${fmt(v)} % belegt`)+
     `<br>trocken ${fmt(d)} % · Regen ${fmt(w)} %<br><span style="opacity:.7">${rows.at(-1).n} Messungen</span>`).addTo(layer);
  }
  rows.sort((a,b)=>b.v-a.v);const top=rows.slice(0,8);
- if(top[0])ans(diff?`${ctx()}Bei Regen füllt sich <b>${esc(top[0].p.name)}</b> am stärksten: <b>${fmt(top[0].v)} Prozentpunkte</b> voller als bei trockenem Wetter.`
+ if(top[0])ans(diff?`${ctx()}Bei ${BEI[CMP]} füllt sich <b>${esc(top[0].p.name)}</b> am stärksten: <b>${fmt(top[0].v)} Prozentpunkte</b> voller als bei trockenem Wetter.`
   :`${ctx()}Am vollsten ist <b>${esc(top[0].p.name)}</b> mit im Schnitt <b>${fmt(top[0].v)} %</b> belegt. Am leersten: ${esc(rows.at(-1).p.name)} (${fmt(rows.at(-1).v)} %).`);
- $('topLab').hidden=false;$('topLab').textContent=diff?'Bei Regen am stärksten zusätzlich belegt':'Am vollsten';
+ $('topLab').hidden=false;$('topLab').textContent=diff?`Bei ${BEI[CMP]} am stärksten zusätzlich belegt`:'Am vollsten';
  $('top').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.p.name)}<br><span class="ln">${t.p.total?fmt(t.p.total)+' Plätze · ':''}${t.n} Messungen</span></span><span class="v">${diff&&t.v>0?'+':''}${fmt(t.v)}${diff?' Pkt':' % belegt'}</span></li>`).join('')||'<li>Noch keine Werte für diese Auswahl.</li>';
  $('top').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.setView(top[+li.dataset.i].p.ll,16)};
  $('kpis').innerHTML=[[`${fmt(tot(I))} %`,'Ø Auslastung der Parkhäuser'],[`${rows.length}`,'Parkhäuser mit Meldungen'],[`${fmt(tot(Id))} % / ${fmt(tot(Iw))} %`,`Auslastung trocken / ${WXN[CMP]}`],
   [`${fmt(sum(D.parktot.map(x=>x[1]),I))}`,'Einzelmeldungen']].map(([b,s])=>kpiTile(b,s)).join('');
- $('scale').innerHTML=diff?`<span>bei Regen leerer</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>voller</span>`:`<span>leer</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>voll</span>`;
+ $('scale').innerHTML=diff?`<span>bei ${BEI[CMP]} leerer</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>voller</span>`:`<span>leer</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>voll</span>`;
  $('warn').textContent=coverage(sum(D.snaps,I))+' Von 133 Parkhäusern melden nur etwa 30 ihre Belegung; gezählt werden nur Meldungen, die höchstens 20 Minuten alt sind.'+FERIEN_NOTE;
 }
 
@@ -504,6 +541,72 @@ map.on('zoomend',()=>{if(D&&st.view==='unf')draw()});
 for(const g of document.querySelectorAll('.seg'))g.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;
  st[g.dataset.f]=bt.dataset.v;syncSeg();if(D)draw()});
 
+$('cmpOn').onchange=e=>{st.cmp=e.target.checked;if(D)draw()};
+$('toWechsel').onclick=()=>pick(st.wx==='schnee'?'umschwung-schnee':'umschwung');
+
+// ---- Wetterumschwung: trocken → erste Stunde Niederschlag → hält an → 2 Stunden danach
+let UW=null,Uload=false,playT=null;
+const PHL={r:[['☀️','Vorher trocken'],['🌧️','1. Stunde Regen'],['🌧️','Regen hält an'],['🌦️','Bis 2 Std. danach']],
+ s:[['☀️','Vorher trocken'],['❄️','1. Stunde Schnee'],['❄️','Schnee hält an'],['🌨️','Bis 2 Std. danach']]};
+function stopPlay(){if(playT){clearInterval(playT);playT=null}const b=document.querySelector('#steps .play');if(b){b.setAttribute('aria-pressed','false');b.textContent='▶';b.title='Abspielen'}}
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.classList.contains('play')){if(playT){stopPlay();return}
+  if(st.wp>=3)st.wp=0;else st.wp++;drawWechsel();
+  playT=setInterval(()=>{st.wp=(st.wp+1)%4;drawWechsel()},1800);b.setAttribute('aria-pressed','true');b.textContent='❚❚';b.title='Anhalten';return}
+ stopPlay();st.wp=+b.dataset.p;drawWechsel()};
+function drawWechsel(){
+ layer.clearLayers();
+ const k=st.wk,L4=PHL[k];
+ $('steps').innerHTML=L4.map(([i,t],n)=>`<button data-p="${n}" aria-pressed="${st.wp===n}"><span style="font-size:17px">${i}</span><br>${t}</button>`).join('')+`<button class="play" aria-pressed="${!!playT}" title="${playT?'Anhalten':'Abspielen'}">${playT?'❚❚':'▶'}</button>`;
+ if(!UW){$('wFind').textContent='Lade Auswertung …';$('wTab').innerHTML='';if(!Uload){Uload=true;fetch('data/umschwung.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{UW=d;if(st.view==='wechsel')drawWechsel()}).catch(e=>{$('wFind').textContent='Die Auswertung zum Wetterumschwung gibt es noch nicht. Sie entsteht beim nächsten Auswertungslauf.'})}return}
+ const P=['trocken',k+'0',k+'1',k+'2'].map(p=>UW.phases.indexOf(p)),NT=UW.tb.length;
+ const tbs=st.wtb==='alle'?UW.tb.map((_,i)=>i):[UW.tb.indexOf(st.wtb)];
+ const cells=pi=>tbs.map(t=>P[pi]*NT+t);
+ const g=(a,i)=>(a&&a[i])||0;
+ // Kennzahlen je Phase. Bei „alle Tageszeiten“ nach der Tageszeit-Verteilung der 1. Stunde gewichtet,
+ // sonst stünde ein Schauer im Feierabendverkehr gegen ruhige trockene Nachtstunden.
+ const wts=tbs.map(t=>g(UW.snaps,P[1]*NT+t)),wsum=wts.reduce((a,b)=>a+b,0);
+ const std=(f)=>(pi)=>{if(tbs.length===1)return f([P[pi]*NT+tbs[0]]);let s=0,w=0;tbs.forEach((t,j)=>{const v=f([P[pi]*NT+t]);if(v!=null&&wts[j]){s+=v*wts[j];w+=wts[j]}});return w?s/w:f(cells(pi))};
+ const punct=std(ix=>{let n=0,x=0;for(const l of UW.lines)for(const i of ix){n+=g(l.n,i);x+=g(l.x,i)}return n>=20?100-x/n*100:null});
+ const loss=std(ix=>{let s=0,n=0;for(const i of ix){s+=UW.bus[i]?UW.bus[i][0]:0;n+=UW.bus[i]?UW.bus[i][1]:0}return n>=20?s/n:null});
+ const jam=std(ix=>{let s=0,n=0;for(const i of ix){if(UW.jamshare[i]!=null){s+=UW.jamshare[i]*UW.snaps[i];n+=UW.snaps[i]}}return n>=3?s/n*100:null});
+ const rows=[['🚌 pünktlich',[0,1,2,3].map(punct),v=>fmt(v)+' %',false],['⏱️ Bus-Verlust',[0,1,2,3].map(loss),v=>fmt(v)+' s',true],['🚗 Stau-Anteil',[0,1,2,3].map(jam),v=>fmt(v,1)+' %',true]];
+ $('wTab').innerHTML='<span></span>'+L4.map(([i,t],n)=>`<span class="h" title="${t}">${i}${n===1?'¹':n===3?'²':''}</span>`).join('')+
+  rows.map(([lab,vals,f,worse])=>{const mx=Math.max(...vals.filter(v=>v!=null),0)||1,mn=Math.min(...vals.filter(v=>v!=null));
+   return`<span class="k">${lab}</span>`+vals.map((v,n)=>`<span class="c${n===st.wp?' on':''}">${v==null?'–':f(v)}<i style="width:${v==null?0:Math.max(6,(worse?v/mx:(100-v)/(100-mn||1))*100)}%;${worse?'':'background:var(--rain)'}"></i></span>`).join('')}).join('');
+ // Antwort
+ const nm=k==='r'?'Regen':'Schnee oder Glätte',on=UW.onsets[k]||0,pc=st.wp,pv=rows[0][1],lv=rows[1][1],jv=rows[2][1];
+ const cmpTxt=(a,b,u,d=0)=>a==null||b==null?'–':`<b>${fmt(a,d)}${u}</b> (trocken ${fmt(b,d)}${u})`;
+ $('wFind').innerHTML=on<1?`Bisher hat Staucast noch keinen Wechsel von trockenem Wetter zu ${nm} gemessen. Sobald es so weit ist, füllt sich diese Ansicht von selbst.`
+  :pc===0?`Bei trockenem Wetter sind ${pv[0]==null?'–':`<b>${fmt(pv[0])} %</b>`} der Abfahrten pünktlich. Drück <b>▶</b> und sieh zu, was passiert, wenn ${k==='r'?'der Regen einsetzt':'es schneit oder glatt wird'}.`
+  :`<b>${L4[pc][1]}:</b> ${cmpTxt(pv[pc],pv[0],' %')} pünktlich, Busse verlieren ${cmpTxt(lv[pc],lv[0],' s')} je Abschnitt, ${cmpTxt(jv[pc],jv[0],' %',1)} der Straßen dicht.`;
+ // Karte: absolute Werte der gewählten Phase, gleiche Skala in allen Phasen, damit man den Wechsel sieht
+ const cx=cells(pc),c0=cells(0),c1=cells(1);let top=[];
+ if(st.wl==='stau'){
+  const sn=ix=>ix.reduce((a,i)=>a+g(UW.snaps,i),0),S=sn(cx),S0=sn(c0),S1=sn(c1);
+  for(const [i,a] of Object.entries(UW.traffic)){const s=D.traffic[+i];if(!s||!S)continue;const v=cx.reduce((x,c)=>x+g(a,c),0)/S;
+   if(S0&&S1){const d=c1.reduce((x,c)=>x+g(a,c),0)/S1-c0.reduce((x,c)=>x+g(a,c),0)/S0;if(d>.02)top.push({v:d,g:s.g.flat(),t:s.k||'Straße',n:''})}
+   if(v<.02)continue;
+   for(const gg of s.g)L.polyline(gg,{renderer:rend,color:heat(v/.6),weight:1.5+v*5,opacity:.9}).bindPopup(`<b>${esc(s.k||'Straße')}</b><br>${L4[pc][1]}: ${fmt(v*100)} % der Zeit dicht oder gestaut`).addTo(layer)}
+  $('wScale').innerHTML=`<span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>60 %+ der Zeit dicht</span>`;
+ }else{
+  for(const [i,[s,c]] of Object.entries(UW.pairs)){const p=D.pairs[+i];if(!p)continue;
+   const n=cx.reduce((a,j)=>a+g(c,j),0),n0=c0.reduce((a,j)=>a+g(c,j),0),n1=c1.reduce((a,j)=>a+g(c,j),0);
+   if(n0>=3&&n1>=3){const d=c1.reduce((a,j)=>a+g(s,j),0)/n1-c0.reduce((a,j)=>a+g(s,j),0)/n0;if(d>5)top.push({v:d,g:p.g,t:`${p.a} → ${p.b}`,n:'Linie '+p.l.slice(0,3).join(', ')})}
+   if(n<3)continue;const v=cx.reduce((a,j)=>a+g(s,j),0)/n;if(v<5)continue;
+   L.polyline(p.g,{renderer:rend,color:heat(v/120),weight:2+Math.min(6,v/20),opacity:.9}).bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Linien ${esc(p.l.join(', '))}<br>${L4[pc][1]}: Ø ${fmt(v)} s langsamer als Fahrplan<br><span style="opacity:.7">${n} Messungen</span>`).addTo(layer)}
+  $('wScale').innerHTML=`<span>+5 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`;
+ }
+ top.sort((a,b)=>b.v-a.v);top=top.slice(0,8);
+ $('wTopLab').textContent=`Hier wird es in der 1. Stunde ${k==='r'?'Regen':'Schnee'} zuerst eng (gegenüber trocken)`;
+ $('wTop').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.t)}${t.n?`<br><span class="ln">${esc(t.n)}</span>`:''}</span><span class="v">+${st.wl==='stau'?fmt(t.v*100)+' Pkt':dur(t.v)}</span></li>`).join('')||'<li>Noch zu wenige Messungen für diese Auswahl.</li>';
+ $('wTop').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.fitBounds(L.latLngBounds(top[+li.dataset.i].g),{maxZoom:16,padding:[40,40]})};
+ const h=pi=>cells(pi).reduce((a,i)=>a+g(UW.snaps,i),0)*5/60;
+ $('wNote').innerHTML=`Grundlage: ${on} Mal ${k==='r'?'Regenbeginn':'Schnee- oder Glättebeginn'} nach mindestens 3 trockenen Stunden; gemessen ${fmt(h(0))} h trocken, ${fmt(h(1),1)} h in der 1. Stunde, ${fmt(h(2),1)} h danach, ${fmt(h(3),1)} h nach dem Ende. `+
+  (on<5?'Das ist noch wenig, die Werte schwanken stark. ':'')+`¹ die erste Stunde ab Beginn. ² bis 2 Stunden nach dem Ende, Straßen oft noch nass. „Trocken“ heißt hier: seit mindestens 3 Stunden kein Niederschlag. `+
+  (st.wtb==='alle'?'Die Zahlen in der Tabelle sind nach Tageszeit ausgeglichen, damit ein Schauer im Berufsverkehr nicht gegen ruhige Nachtstunden steht. ':'')+'Wetter: DWD-Station Hamburg über Bright Sky.';
+}
+
 // ---- Fragen: jede Frage wählt eine Ansicht und stellt die Filter passend ein
 const ICON={bus:'🚌',stau:'🚗','rad-regen':'🌧️',unfaelle:'🚲'};
 const CARDS=[
@@ -514,7 +617,10 @@ const CARDS=[
 const EXTRA=[
  ['linien','Welche Linien sind oft zu spät?',{view:'punct'}],
  ['linien-feierabend','Welche Linien sind nach Feierabend zu spät?',{view:'punct',tb:'abend',dt:'werktag'}],
- ['bus-regen','Wo bremst Regen die Busse aus?',{view:'bus',wx:'diff'}],
+ ['umschwung','Was passiert, wenn der Regen einsetzt?',{view:'wechsel',wk:'r'}],
+ ['umschwung-schnee','Was passiert, wenn es glatt wird?',{view:'wechsel',wk:'s'}],
+ ['bus-regen','Wo bremst Regen die Busse aus?',{view:'bus',wx:'nass',cmp:true}],
+ ['bus-schnee','Wo bremst Schnee die Busse aus?',{view:'bus',wx:'schnee',cmp:true}],
  ['stau-feierabend','Wo staut es sich nach Feierabend?',{view:'stau',tb:'abend',dt:'werktag'}],
  ['autos','Wo fahren die meisten Autos?',{view:'kfz'}],
  ['parken','Welche Parkhäuser sind am vollsten?',{view:'park'}],
@@ -528,19 +634,19 @@ $('facts').onclick=e=>{const b=e.target.closest('[data-q]');if(b){$('moreQ').ope
 // Kacheln: je eine Kennzahl über alle Messungen
 function renderFacts(){
  const v={};
- if(D){const all=D.cells.map((_,i)=>i);
+ if(D){const all=D.cells.map((_,i)=>i),seit=D.range&&D.range[0]?' seit '+new Date(D.range[0]).toLocaleDateString('de-DE'):'';
   let n=0,x=0;for(const l of D.lines||[]){n+=sum(l.n,all);x+=sum(l.x,all)}
-  const p=100-x/n*100;v.bus=n?[fmt(p)+' %','pünktlich',p>=85?'g':p>=70?'y':'r','Anteil der Abfahrten, die pünktlich waren (unter 3 min zu spät)']:null;
+  const p=100-x/n*100;v.bus=n?[fmt(p)+' %','Ø pünktlich',p>=85?'g':p>=70?'y':'r','Anteil der Abfahrten, die pünktlich waren (unter 3 min zu spät), Durchschnitt aller Messungen'+seit]:null;
   // wie die Live-Karte: Anteil dicht bis gestaut je Abfrage, gemittelt (die Stadt liefert manche Abschnitte doppelt)
   const jn=D.jamshare_n?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare_n[i]:0),0):0;
-  const ns=jn||sum(D.netsize,all),j=jn?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100:ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','im Stau',j<=15?'g':j<=30?'y':'r','Anteil der Straßen mit dichtem oder gestautem Verkehr']:null;
+  const ns=jn||sum(D.netsize,all),j=jn?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100:ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','Ø im Stau',j<=15?'g':j<=30?'y':'r','Anteil der Straßen mit dichtem oder gestautem Verkehr, Durchschnitt aller Tage und Uhrzeiten'+seit+'. Die Lage jetzt zeigt die Live-Karte.']:null;
   const b=D.bike;if(b){const H=[...Array(12)].map((_,i)=>i+7),avg=k=>H.reduce((s,h)=>s+(b[k][h]||0),0)/H.length;const w=(1-avg('werktag_nass')/avg('werktag_trocken'))*100;v['rad-regen']=[fmt(w)+' %','weniger Radler',w<=15?'g':w<=40?'y':'r','So viel weniger Radfahrer sind bei Regen unterwegs (werktags 7–19 Uhr)']}}
  if(U){const last=Math.max(...U.map(r=>r[2])),a=U.filter(r=>r[2]===last).length,b=U.filter(r=>r[2]===last-1).length;v.unfaelle=[fmt(a),'in '+last,!b?'r':a<b?'g':a<=b*1.05?'y':'r',`Rad-Unfälle mit Verletzten ${last}`+(b?`, Vorjahr ${fmt(b)}`:'')]}
  $('facts').innerHTML=CARDS.map(([id,k])=>{const f=v[id]||['…',''];return`<button data-q="${id}" aria-pressed="${curQ===id}"${f[3]?` title="${f[3]}"`:''}><span class="f-k"><span class="f-i" aria-hidden="true">${ICON[id]}</span>${k}</span><b>${f[2]?`<i class="amp ${f[2]}" aria-hidden="true"></i>`:''}${f[0]}</b><span class="f-s">${f[1]}</span></button>`}).join('');
 }
 function ask(id){
  const q=QM.get(id)||QM.get('bus');curQ=q[0];
- Object.assign(st,{wx:'alle',tb:'alle',dt:'alle',ustr:'alle',ukat:'alle',utb:'alle',udt:'alle',ujahr:U?String(Math.max(...U.map(r=>r[2]))):null},q[2]);
+ Object.assign(st,{wx:'alle',cmp:false,wk:'r',wl:'bus',wp:0,wtb:'alle',tb:'alle',dt:'alle',ustr:'alle',ukat:'alle',utb:'alle',udt:'alle',ujahr:U?String(Math.max(...U.map(r=>r[2]))):null},q[2]);
  $('qNow').textContent=q[1];
  for(const b of $('qList').querySelectorAll('[data-q]'))b.setAttribute('aria-current',String(b.dataset.q===curQ));
  for(const b of $('facts').querySelectorAll('[data-q]'))b.setAttribute('aria-pressed',String(b.dataset.q===curQ));
@@ -553,13 +659,14 @@ function syncSeg(){
 }
 function fineLabels(){
  const lab=(f,map)=>{if(st[f]==='alle'||st[f]==null)return null;const b=document.querySelector(`.seg[data-f="${f}"] button[data-v="${st[f]}"]`);return b?(map?.[st[f]]??b.textContent):null};
- const a=[lab('wx',{diff:'Regen gegen trocken'}),lab('tb',{frueh:'6–9 Uhr',tag:'9–15 Uhr',abend:'15–19 Uhr'}),lab('dt')].filter(Boolean);
+ const a=[lab('tb',{frueh:'6–9 Uhr',tag:'9–15 Uhr',abend:'15–19 Uhr'}),lab('dt')].filter(Boolean);
  $('fineCur').textContent=a.length?a.join(' · '):'alle Messungen';
  const u=[lab('ujahr')||'alle Jahre',lab('ustr',{0:'trockene Straße',1:'nasse Straße',2:'glatte Straße'}),lab('ukat'),lab('utb',{frueh:'6–9 Uhr',tag:'9–15 Uhr',abend:'15–19 Uhr'}),lab('udt')].filter(Boolean);
  $('ufineCur').textContent=u.join(' · ');
 }
 // Vorsatz für die Antwort, wenn Filter gesetzt sind
-function ctx(){const t=$('fineCur').textContent;return t&&t!=='alle Messungen'&&st.wx!=='diff'?`<span style="color:var(--mute)">${esc(t)}:</span> `:(st.tb!=='alle'||st.dt!=='alle')&&st.wx==='diff'?`<span style="color:var(--mute)">${esc(t.replace('Regen gegen trocken · ',''))}:</span> `:''}
+function ctx(){const t=$('fineCur').textContent,w=!isDiff()&&st.wx!=='alle'?`${WXI[st.wx]||''} ${st.wx==='nass'?'Regen':st.wx==='schnee'?'Schnee, Glätte':st.wx==='hitze'?'Hitze':'Trocken'}`:'';
+ const a=[w,t&&t!=='alle Messungen'?t:''].filter(Boolean);return a.length?`<span style="color:var(--mute)">${esc(a.join(' · '))}:</span> `:''}
 const dur=v=>Math.abs(v)<90?fmt(v)+' s':fmt(v/60,1)+' min';
 function ans(h){$('answer').hidden=!h;$('answer').innerHTML=h||''}
 renderFacts();ask(decodeURIComponent(location.hash.slice(1))||'bus');
