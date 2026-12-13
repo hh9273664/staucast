@@ -16,8 +16,7 @@ WXL = {"trocken": "trocken", "nass": "Regen", "schnee": "Schnee oder Glätte", "
 WXI = {'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️', 'cloudy': '☁️', 'fog': '🌫️',
        'wind': '💨', 'rain': '🌧️', 'sleet': '🌨️', 'snow': '❄️', 'hail': '🌨️', 'thunderstorm': '⛈️'}
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
-NAV = ('<nav class="pnav" aria-label="Seiten"><a href="/route.html">Route</a><a href="/">Live-Karte</a><a href="/heatmap.html">Heatmap</a>'
-       '<a href="/bahn.html">Bahn</a><a href="/rangliste.html">Rangliste</a></nav>')
+NAV = ('<nav class="pnav" aria-label="Seiten"><a href="/">Start</a><a href="/karte.html">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Züge</a><a href="/rangliste.html">Rangliste</a><a href="/route.html">Route</a></nav>')
 
 
 def e(s):
@@ -91,7 +90,7 @@ def fuss(gruppe, links, cfg=None):
     cfg = f"<script>window.SEITE={json.dumps(cfg, ensure_ascii=False)}</script>\n<script src=\"/seiten.js\" defer></script>\n" if cfg else ""
     return (f'<footer><h2>{e(gruppe)}</h2><p class="staedte">{links}</p>'
             '<p class="staedte"><a href="/autobahn/">Alle Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · '
-            '<a href="/linie/">Hamburger Linien</a> · <a href="/stadt/">Städte</a></p>'
+            '<a href="/linie/">Hamburger Linien</a> · <a href="/wetter/">Verspätungen bei Schnee</a> · <a href="/unfaelle/">Unfälle bei Glätte</a> · <a href="/stadt/">Städte</a></p>'
             '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
             f'<a href="/datenschutz.html">Datenschutz</a></p></footer>\n</main>\n{cfg}<script src="/zaehler.js" defer></script>\n</body>\n</html>\n')
 
@@ -186,7 +185,7 @@ def autobahnen(out, liste_st, ab_jetzt, ab_stadt, wetter):
         if ortsnamen:
             st = " · ".join(f'<a href="/stadt/{slug_stadt(namen.get(s, s))}/">{e(namen.get(s, s))}</a>' for s in orte)
             h += f'<section><h2>Städte an der {a}</h2><p class="staedte">{st}</p></section>\n'
-        h += '<p class="cta"><a href="/">Alle Staus auf der Live-Karte</a> <a href="/heatmap.html">Stau-Heatmap</a></p>\n'
+        h += '<p class="cta"><a href="/karte.html">Alle Staus auf der Live-Karte</a> <a href="/heatmap.html">Stau-Heatmap</a></p>\n'
         h += '<p class="mute quelle">Quellen: Autobahn GmbH des Bundes (verkehr.autobahn.de), Wetter Deutscher Wetterdienst über Bright Sky.</p>\n'
         h += fuss("Andere Autobahnen", links(a), {"typ": "autobahn", "road": a})
         pfade.append(schreibe(out, f"autobahn/{a.lower()}/index.html", h))
@@ -244,7 +243,7 @@ def baustellen(out, liste_st, sb, wetter, ab_stadt):
         h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Baustellen in {e(name)} heute</h1>\n'
         h += f'<p class="sub">Sperrungen und Einschränkungen auf den Straßen der Stadt, Stand {datum(d["stand"])}</p>\n'
         h += (f'<p class="lead">In {e(name)} gelten heute <b>{zahl(len(bs))} Baustellen</b>'
-              f'{f", davon <b>{len(voll)} mit Vollsperrung</b>" if voll else ""}. Auf der <a href="/">Live-Karte</a> siehst du sie zusammen mit Bussen, Bahnen und Staus.</p>\n')
+              f'{f", davon <b>{len(voll)} mit Vollsperrung</b>" if voll else ""}. Auf der <a href="/karte.html">Live-Karte</a> siehst du sie zusammen mit Bussen, Bahnen und Staus.</p>\n')
         wz = wetterzeile(wetter, [(name, sl)])
         if wz:
             h += f'<section id="wetter"><h2>Wetter in {e(name)} jetzt</h2>{wz}</section>\n'
@@ -258,7 +257,7 @@ def baustellen(out, liste_st, sb, wetter, ab_stadt):
         rest = [b for b in bs if not b.get("voll")]
         if rest:
             h += (f'<section><h2>Weitere Baustellen und Einschränkungen</h2><ul class="liste">{"".join(li(b) for b in rest[:120])}</ul>'
-                  f'{f"<p class=mute>und {len(rest) - 120} weitere, alle auf der <a href=/>Live-Karte</a>.</p>" if len(rest) > 120 else ""}</section>\n')
+                  f'{f"<p class=mute>und {len(rest) - 120} weitere, alle auf der <a href=/karte.html>Live-Karte</a>.</p>" if len(rest) > 120 else ""}</section>\n')
         ab = (ab_stadt or {}).get(sl)
         if ab and ab.get("baustellen"):
             rs = {}
@@ -348,7 +347,7 @@ def linien(out, hm, wetter):
                 rz.append(f'<li>{e(tn)}: <b>{zahl(lt)} %</b> zu spät ({zahl(nt)} Abfahrten)</li>')
         if rz:
             h += f'<section><h2>Nach Tageszeit</h2><ul class="liste">{"".join(rz)}</ul></section>\n'
-        h += (f'<p class="cta"><a href="/?linie={e(l["l"])}">{e(nm)} live auf der Karte</a> <a href="/heatmap.html">Wo Busse und Bahnen Zeit verlieren</a> '
+        h += (f'<p class="cta"><a href="/karte.html?linie={e(l["l"])}">{e(nm)} live auf der Karte</a> <a href="/heatmap.html">Wo Busse und Bahnen Zeit verlieren</a> '
               f'<a href="/rangliste.html">Rangliste aller Linien</a></p>\n')
         h += '<p class="mute quelle">Gemessen von Staucast aus Fahrplan und Echtzeitdaten (DELFI, über den eigenen Routing-Server), Wetter Deutscher Wetterdienst über Bright Sky.</p>\n'
         h += fuss("Andere Linien in Hamburg", links(l))
@@ -360,6 +359,225 @@ def linien(out, hm, wetter):
     h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{titel}</h1><p class="lead">{desc} Zahl = Anteil der Abfahrten mindestens 3 Minuten zu spät.</p><ul class="spalten">{zeilen}</ul>\n'
     h += fuss("Mehr", "")
     pfade.append(schreibe(out, "linie/index.html", h))
+    return pfade
+
+
+def start_daten(out, liste_st, ab_stadt):
+    """Kleine Zusammenfassung für die Startseite: Züge (DB, seit 2024) und Autobahn-Staus je Wetter, je Stadt und Deutschland."""
+    res = {"stand": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
+    try:
+        b = json.load(open(os.path.join(HERE, "data", "bahn.json"), encoding="utf-8"))
+        def zuege(v):  # alle Zugarten zusammen, je Wetter [Anteil zu spät in %, Halte]
+            o = {}
+            for w in ("t", "n", "s", "w", "h"):
+                s = [0, 0, 0]
+                for a in ("F", "R", "S"):
+                    x = (v.get(a) or {}).get(w)
+                    if x:
+                        s = [s[0] + x[0], s[1] + x[1], s[2] + x[2]]
+                o[w] = [round(s[1] / (s[0] - s[2]) * 100, 1), s[0] - s[2]] if s[0] - s[2] >= 500 else None
+            return o
+        name2slug = {s[0]: s[1] for s in liste_st}
+        res["zuege"] = {"monate": [b["monate"][0], b["monate"][-1]], "spaet_ab": b.get("spaet_ab", 6), "de": zuege(b["gesamt"]),
+                        "staedte": {name2slug[k]: zuege(v["s"]) for k, v in b["orte"].items() if k in name2slug}}
+    except Exception as x:
+        print("Züge für Startseite:", x)
+    ab = {}
+    for sl, d in (ab_stadt or {}).items():
+        if not d or not d.get("wx_laeufe"):
+            continue
+        lw = d["wx_laeufe"]
+        w = [sum(p["w"][k] for p in d.get("schwerpunkte", [])) for k in range(4)]
+        ab[sl] = {"seit": d.get("seit"), "laeufe": lw, "min_h": [round(w[k] * 60 / lw[k], 1) if lw[k] >= 72 else None for k in range(4)]}
+    if ab:
+        de = []
+        for k in range(4):
+            v = [x["min_h"][k] for x in ab.values() if x["min_h"][k] is not None]
+            de.append(round(sum(v) / len(v), 1) if len(v) >= 5 else None)
+        res["autobahn"] = {"de": {"min_h": de}, "staedte": ab, "seit": min((x["seit"] or "9") for x in ab.values())}
+    os.makedirs(os.path.join(out, "data"), exist_ok=True)
+    with open(os.path.join(out, "data", "start.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
+    return res
+
+
+# ---- Schlechtwetter-Seiten je Stadt: "Bahn bei Schnee in Köln" ---------------------------------------------------
+WXN = [("trocken", "☀️ Trocken", "trockenem Wetter"), ("nass", "🌧️ Regen", "Regen"), ("schnee", "❄️ Schnee, Glätte", "Schnee oder Glätte"),
+       ("sturm", "🌪️ Sturm", "Sturm"), ("hitze", "🔥 Hitze", "Hitze")]
+
+
+def wetterseiten(out, liste_st, sd, wetter):
+    try:
+        uw = json.load(open(os.path.join(HERE, "unfall-wetter.json"), encoding="utf-8"))["staedte"]
+    except Exception:
+        uw = {}
+    zg = ((sd or {}).get("zuege") or {}).get("staedte", {})
+    ab = ((sd or {}).get("autobahn") or {}).get("staedte", {})
+    stand = dt.datetime.now(dt.timezone(dt.timedelta(hours=1))).strftime("%d.%m.%Y, %H:%M Uhr")
+    links = lambda jetzt: " · ".join(f'<a href="/wetter/{s[1]}/"{" aria-current=page" if s[1] == jetzt else ""}>{e(s[0])}</a>' for s in sorted(liste_st))
+    pfade = []
+    for name, sl, *_ in liste_st:
+        w = (wetter or {}).get(sl) or {}
+        bus = {}
+        for i, k in enumerate(["trocken", "nass", "schnee", "hitze"]):
+            x = (w.get("wx") or [None] * 4)[i]
+            if x and x[0] >= 300:
+                bus[k] = round(100 * x[1] / x[0])
+        z = {k: (zg.get(sl) or {}).get(c) for k, c in zip(["trocken", "nass", "schnee", "sturm", "hitze"], "tnswh")}
+        z = {k: round(v[0]) for k, v in z.items() if v}
+        a = {k: (ab.get(sl) or {}).get("min_h", [None] * 4)[i] for i, k in enumerate(["trocken", "nass", "schnee", "hitze"])}
+        a = {k: v for k, v in a.items() if v is not None}
+        uv = uw.get(sl)
+        if not (bus or z):
+            continue
+        fragen = []
+        if z.get("schnee") and z.get("trocken"):
+            fragen.append((f"Ist die Bahn in {name} bei Schnee unpünktlicher?",
+                           f"Ja. Bei Schnee oder Glätte kommen in {name} {z['schnee']} % der Züge mindestens 6 Minuten zu spät, bei trockenem Wetter {z['trocken']} %. "
+                           f"Ausgewertet sind alle Halte von Fern- und Regionalzügen seit Juli 2024."))
+        if z.get("sturm") and z.get("trocken"):
+            fragen.append((f"Fahren die Züge in {name} bei Sturm?",
+                           f"Meist ja, aber deutlich unpünktlicher: Bei Sturm sind {z['sturm']} % der Züge in {name} mindestens 6 Minuten zu spät, bei trockenem Wetter {z['trocken']} %."))
+        if bus.get("nass") and bus.get("trocken"):
+            fragen.append((f"Sind Busse und Bahnen in {name} bei Regen später?",
+                           f"Bei Regen fahren in {name} {bus['nass']} % der Busse, Straßenbahnen, U- und S-Bahnen mindestens 3 Minuten zu spät, bei trockenem Wetter {bus['trocken']} %."))
+        if uv and uv["winter"][2]:
+            fragen.append((f"Wie viele Unfälle passieren in {name} bei Glätte?",
+                           f"Im Winter passiert in {name} {jeder(sum(uv['winter']), uv['winter'][2])} Unfall mit Verletzten auf glatter Straße, übers Jahr {jeder(sum(uv['n']), uv['n'][1])} auf nasser. "
+                           f"Grundlage sind alle Unfälle im Unfallatlas der Statistischen Ämter von {uv['jahre'][0]} bis {uv['jahre'][1]}."))
+        if a.get("nass") and a.get("trocken"):
+            fragen.append((f"Gibt es bei Regen mehr Stau rund um {name}?",
+                           f"Auf den Autobahnen im Umkreis von 40 km um {name} misst Staucast bei Regen {zahl(a['nass'])} Minuten Stau je Stunde, bei trockenem Wetter {zahl(a['trocken'])} Minuten. Diese Messung läuft erst seit Dezember 2026."))
+        url = f"{SITE}/wetter/{sl}/"
+        titel = f"Bahn, Bus und Stau bei Schnee und Regen in {name}"
+        desc = (f"So viel später sind Züge, Busse und Bahnen in {name} bei Regen, Schnee, Sturm und Hitze, und wie viel mehr Unfälle es bei Glätte gibt. "
+                f"Mit dem Wetter jetzt.")
+        ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": aw}} for q, aw in fragen]} if fragen else None
+        x = kopf(titel, desc, url, ld)
+        x += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{e(name)}: Verspätungen bei Regen, Schnee und Sturm</h1>\n'
+        x += f'<p class="sub">Erfahrungswerte aus Staucast-Messungen und offenen Daten, Stand {stand}</p>\n'
+        jw = w.get("jetzt")
+        if jw and jw != "trocken":
+            wo = dict((k, t3) for k, _, t3 in WXN)[jw]
+            teile = []
+            if z.get(jw):
+                teile.append(f"{z[jw]} % der Züge")
+            if bus.get(jw):
+                teile.append(f"{bus[jw]} % der Busse und Bahnen")
+            if teile:
+                x += f'<p class="lead">Gerade in {e(name)}: <b>{e(wo)}</b>. Erfahrungsgemäß sind dann {" und ".join(teile)} zu spät.</p>\n'
+        wz = wetterzeile(wetter, [(name, sl)])
+        if wz:
+            x += f'<section id="wetter"><h2>Wetter in {e(name)} jetzt</h2>{wz}</section>\n'
+        zeilen = ""
+        for k, label, _ in WXN:
+            zeilen += (f'<tr{" class=an" if k == jw else ""}><th>{label}</th><td>{f"{bus[k]} %" if k in bus else "–"}</td><td>{f"{z[k]} %" if k in z else "–"}</td>'
+                       f'<td>{f"{zahl(a[k])} min" if k in a else "–"}</td></tr>')
+        x += ('<section><h2>So wirkt das Wetter</h2><div class="tabwrap"><table class="tab"><thead><tr><th>Wetter</th><th>Bus und Bahn zu spät (ab 3 min)</th>'
+              '<th>Züge zu spät (ab 6 min)</th><th>Autobahn: Stau je Stunde</th></tr></thead>'
+              f'<tbody>{zeilen}</tbody></table></div><p class="mute">„–“ heißt: zu wenig Daten für dieses Wetter.</p></section>\n')
+        if fragen:
+            x += '<section><h2>Häufige Fragen</h2>' + "".join(f'<h3>{e(q)}</h3><p>{e(aw)}</p>' for q, aw in fragen) + '</section>\n'
+        x += (f'<p class="cta"><a href="/?ort={sl}">Vorhersage und Verspätungen in {e(name)}</a> <a href="/route.html">Strecke mit Wetter prüfen</a>'
+              f'{f" <a href=/unfaelle/{sl}/>Unfälle bei Glätte</a>" if uv else ""}</p>\n')
+        x += fuss("Wetter und Verspätungen in anderen Städten", links(sl))
+        pfade.append(schreibe(out, f"wetter/{sl}/index.html", x))
+    titel = "Bahn und Bus bei Schnee, Regen und Sturm: Verspätungen in 40 Städten"
+    desc = "Wie viel später Züge, Busse und Bahnen bei schlechtem Wetter sind, für 40 deutsche Städte, mit dem Wetter jetzt."
+    x = kopf(titel, desc, f"{SITE}/wetter/")
+    x += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Verspätungen bei Schnee, Regen und Sturm</h1><p class="lead">{desc}</p><p class="staedte">{links(None)}</p>\n'
+    x += fuss("Mehr", "")
+    pfade.append(schreibe(out, "wetter/index.html", x))
+    return pfade
+
+
+# ---- Unfälle und Wetter -------------------------------------------------------------------------------------------
+ZU = ["Trocken", "Nass", "Glatt"]
+ZUI = ["☀️", "🌧️", "❄️"]
+
+
+def jeder(gesamt, teil):
+    if not teil:
+        return "kein"
+    x = gesamt / teil
+    return "fast jeder" if x < 1.5 else f"jeder {zahl(x)}."
+
+
+def unfaelle(out, liste_st, wetter):
+    try:
+        uw = json.load(open(os.path.join(HERE, "unfall-wetter.json"), encoding="utf-8"))
+    except Exception as x:
+        print("unfall-wetter.json fehlt:", x)
+        return []
+    namen = {s[1]: s[0] for s in liste_st}
+    st = uw["staedte"]
+    reihen = sorted(st, key=lambda s: namen.get(s, st[s]["name"]))
+    links = lambda jetzt: " · ".join(f'<a href="/unfaelle/{s}/"{" aria-current=page" if s == jetzt else ""}>{e(namen.get(s, st[s]["name"]))}</a>' for s in reihen)
+    quelle = f'<p class="mute quelle">Quellen: {e(uw["quelle"])}. Stand {datum(uw["stand"])}.</p>\n'
+    methode = ('<details class="methode"><summary>So ist das gezählt</summary><p>Gezählt sind alle Unfälle mit Verletzten im Unfallatlas der Statistischen Ämter, '
+               'in den Städten im Umkreis von etwa 12 km um den Hauptbahnhof. Den Straßenzustand (trocken, nass oder feucht, winterglatt) trägt die Polizei bei jedem Unfall ein. '
+               '„Schwer“ heißt: mindestens eine Person schwer verletzt oder getötet. Winter sind Dezember, Januar und Februar. '
+               'Die Stunden mit nassem oder glattem Wetter sind eine Schätzung aus dem stündlichen Wetter des Deutschen Wetterdienstes '
+               '(Niederschlag in den letzten 2 Stunden; bei höchstens 1 °C oder Schnee in den letzten 6 Stunden gilt es als glatt).</p></details>\n')
+    pfade = []
+    for sl in reihen:
+        d = st[sl]
+        name = namen.get(sl, d["name"])
+        n, sw, w, mon = d["n"], d["schwer"], d["winter"], d["monat"]
+        j0, j1 = d["jahre"]
+        url = f"{SITE}/unfaelle/{sl}/"
+        titel = f"Unfälle bei Glätte und Regen in {name}"
+        desc = (f"Im Winter passiert in {name} {jeder(sum(w), w[2])} Unfall auf glatter Straße, übers Jahr {jeder(sum(n), n[1])} auf nasser. "
+                f"{zahl(sum(n))} Unfälle mit Verletzten {j0} bis {j1} nach Straßenzustand und Monat.")
+        x = kopf(titel, desc, url, {"@context": "https://schema.org", "@type": "Dataset", "name": titel, "url": url, "description": desc, "inLanguage": "de",
+                                    "temporalCoverage": f"{j0}/{j1}", "spatialCoverage": {"@type": "City", "name": name},
+                                    "license": "https://www.govdata.de/dl-de/by-2-0", "creator": {"@type": "Organization", "name": "Staucast"}})
+        x += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Unfälle bei Glätte und Regen in {e(name)}</h1>\n'
+        x += f'<p class="sub">{zahl(sum(n))} Unfälle mit Verletzten von {j0} bis {j1}, nach Straßenzustand</p>\n'
+        x += (f'<p class="lead">Im Winter passiert in {e(name)} <b>{jeder(sum(w), w[2])} Unfall auf glatter Straße</b>. '
+              f'Übers Jahr ist es <b>{jeder(sum(n), n[1])} Unfall auf nasser Straße</b>. Glatt ist es in {e(name)} geschätzt rund '
+              f'{zahl(d["glatt_stunden_jahr"])} Stunden im Jahr, nass rund {zahl(d["nass_stunden_jahr"])} Stunden.</p>\n')
+        wz = wetterzeile(wetter, [(name, sl)])
+        if wz:
+            x += f'<section id="wetter"><h2>Wetter in {e(name)} jetzt</h2>{wz}</section>\n'
+        ges = sum(n)
+        zeilen = "".join(
+            f'<tr><th>{ZUI[i]} {ZU[i]}</th><td><span class="balken"><i style="width:{max(2, 100 * n[i] / ges):.0f}%"></i></span> <b>{zahl(100 * n[i] / ges, 1)} %</b></td>'
+            f'<td>{zahl(n[i])}</td><td>{zahl(100 * sw[i] / n[i]) if n[i] else "–"} %</td></tr>' for i in range(3))
+        x += ('<section><h2>Unfälle nach Straßenzustand</h2><div class="tabwrap"><table class="tab"><thead><tr><th>Straße</th><th>Anteil</th>'
+              f'<th>Unfälle</th><th>davon schwer</th></tr></thead><tbody>{zeilen}</tbody></table></div></section>\n')
+        mz = "".join(f'<tr><th>{MONATE[m]}</th><td>{zahl(sum(mon[m]))}</td><td>{zahl(100 * mon[m][1] / sum(mon[m])) if sum(mon[m]) else "–"} %</td>'
+                     f'<td>{zahl(100 * mon[m][2] / sum(mon[m]), 1) if sum(mon[m]) else "–"} %</td></tr>' for m in range(12))
+        x += ('<section><h2>Monat für Monat</h2><div class="tabwrap"><table class="tab"><thead><tr><th>Monat</th><th>Unfälle</th><th>davon nass</th>'
+              f'<th>davon glatt</th></tr></thead><tbody>{mz}</tbody></table></div></section>\n')
+        x += methode
+        x += (f'<p class="cta"><a href="/?ort={sl}">Verspätungen und Wetter in {e(name)}</a> <a href="/wetter/{sl}/">Bahn und Bus bei Schnee in {e(name)}</a></p>\n')
+        x += quelle + fuss("Unfälle in anderen Städten", links(sl))
+        pfade.append(schreibe(out, f"unfaelle/{sl}/index.html", x))
+    de = uw["de"]
+    nd, td, sd = de["n"], de["tot"], de["schwer"]
+    titel = "Unfälle bei Glätte und Regen in Deutschland"
+    desc = (f"{zahl(sum(nd))} Unfälle mit Verletzten {uw['jahre'][0]} bis {uw['jahre'][-1]}: {zahl(nd[1])} auf nasser Straße, {zahl(nd[2])} bei Glätte. "
+            f"Dazu 40 Städte im Vergleich: Wo passiert im Winter jeder wievielte Unfall auf glatter Straße?")
+    x = kopf(titel, desc, f"{SITE}/unfaelle/")
+    x += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Unfälle bei Glätte und Regen</h1>\n'
+    x += f'<p class="lead">{desc}</p>\n'
+    ges = sum(nd)
+    zeilen = "".join(f'<tr><th>{ZUI[i]} {ZU[i]}</th><td>{zahl(nd[i])}</td><td>{zahl(100 * nd[i] / ges, 1)} %</td><td>{zahl(100 * sd[i] / nd[i])} %</td>'
+                     f'<td>{zahl(td[i])}</td></tr>' for i in range(3))
+    x += (f'<section><h2>Ganz Deutschland, {uw["jahre"][0]} bis {uw["jahre"][-1]}</h2><div class="tabwrap"><table class="tab"><thead><tr><th>Straße</th>'
+          f'<th>Unfälle</th><th>Anteil</th><th>davon schwer</th><th>Tote</th></tr></thead><tbody>{zeilen}</tbody></table></div>'
+          '<p class="mute">Bei Glätte sind Unfälle seltener schwer: Es wird langsamer und vorsichtiger gefahren.</p></section>\n')
+    q = lambda s: sum(st[s]["winter"]) / st[s]["winter"][2] if st[s]["winter"][2] else 999
+    rh = sorted(reihen, key=q)
+    zeilen = "".join(f'<tr><th><a href="/unfaelle/{s}/">{e(namen.get(s, st[s]["name"]))}</a></th><td>{jeder(sum(st[s]["winter"]), st[s]["winter"][2])}</td>'
+                     f'<td>{jeder(sum(st[s]["n"]), st[s]["n"][1])}</td><td>{zahl(st[s]["glatt_stunden_jahr"])} h</td><td>{zahl(sum(st[s]["n"]))}</td></tr>' for s in rh)
+    x += ('<section><h2>Die 40 Städte im Vergleich</h2><p class="mute">Sortiert nach Glätte im Winter. Glatte Stunden im Jahr: Schätzung aus dem Wetter.</p>'
+          '<div class="tabwrap"><table class="tab"><thead><tr><th>Stadt</th><th>❄️ Im Winter auf glatter Straße</th><th>🌧️ Auf nasser Straße</th>'
+          f'<th>Glatt im Jahr</th><th>Unfälle</th></tr></thead><tbody>{zeilen}</tbody></table></div></section>\n')
+    x += methode + quelle + fuss("Mehr", "")
+    pfade.append(schreibe(out, "unfaelle/index.html", x))
     return pfade
 
 
@@ -389,6 +607,9 @@ def main():
     if sb:
         pfade += baustellen(out, st, sb, wetter, ab_stadt)
     pfade += linien(out, hm, wetter)
+    pfade += unfaelle(out, st, wetter)
+    sd = start_daten(out, st, ab_stadt)
+    pfade += wetterseiten(out, st, sd, wetter)
     sm = os.path.join(out, "sitemap.xml")
     if os.path.abspath(out) != HERE and os.path.exists(sm):
         t = open(sm, encoding="utf-8").read()
@@ -396,7 +617,7 @@ def main():
                       for p in pfade if f"<loc>{SITE}{p}</loc>" not in t)
         open(sm, "w", encoding="utf-8", newline="\n").write(t.replace("</urlset>", neu + "</urlset>"))
     print(len(pfade), "Themenseiten:", sum(p.startswith("/autobahn/") for p in pfade), "Autobahn,",
-          sum(p.startswith("/baustellen/") for p in pfade), "Baustellen,", sum(p.startswith("/linie/") for p in pfade), "Linien")
+          sum(p.startswith("/baustellen/") for p in pfade), "Baustellen,", sum(p.startswith("/linie/") for p in pfade), "Linien,", sum(p.startswith("/unfaelle/") for p in pfade), "Unfälle,", sum(p.startswith("/wetter/") for p in pfade), "Wetter")
 
 
 if __name__ == "__main__":

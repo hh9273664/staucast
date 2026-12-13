@@ -88,6 +88,8 @@ ol.top li.sep{cursor:default;color:var(--mute);font-size:12px;border-top:none;pa
 .chips button[aria-pressed=false]{opacity:.4;text-decoration:line-through}.chips button b{font-weight:400;color:var(--mute)}.chips svg{width:22px}
 .chips .all{padding:0 10px;color:var(--mute)}
 @media(max-width:600px){.panel{top:auto;bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:14px 14px 0 0;max-height:55%}}
+.mehrb{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0}.mehrb>summary{cursor:pointer;font-weight:700;min-height:42px;display:flex;align-items:center}
+html.experte .mehrb{border:0;padding:0}html.experte .mehrb>summary{display:none}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
 .facts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font:500 12px/1.25 Archivo,system-ui}
 .facts button:hover{border-color:var(--mute)}
@@ -131,17 +133,19 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
 <body>
 <div id="map" role="application" aria-label="Karte Deutschland mit Bahnhöfen"></div>
 <aside class="panel">
- <nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html" aria-current="page">Bahn</a><a href="rangliste.html">Rangliste</a></nav>
+ <nav class="pnav" aria-label="Seiten"><a href="./">Start</a><a href="karte.html">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html" aria-current="page">Züge</a><a href="rangliste.html">Rangliste</a><a href="route.html">Route</a></nav>
  <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Bahn und Wetter</h1>
  <p class="sub" id="meta">Lade Auswertung …</p>
  <div class="facts" id="facts" role="group" aria-label="Das Wichtigste"></div>
- <p class="lab">Zug</p>
+ <div class="nur-experte"><p class="lab">Zug</p>
  <div class="seg" data-f="art"><button data-v="F" aria-pressed="true">🚄 Fernverkehr</button><button data-v="R" aria-pressed="false">🚆 Regio</button><button data-v="S" aria-pressed="false">🚈 S-Bahn</button></div>
  <p class="lab">Wetter</p>
- <div class="seg" data-f="wx" id="wxSeg"></div>
+ <div class="seg" data-f="wx" id="wxSeg"></div></div>
  <div class="find" id="answer" aria-live="polite"></div>
  <p class="lab" id="rowsLab">So viele kommen zu spät (ab 6 min)</p>
  <div class="wxrows" id="rows"></div>
+ <p class="lab" id="kalLab" hidden>Schulzeit, Ferien, Wochenende (ganz Deutschland)</p>
+ <div class="wxrows" id="kal"></div>
  <div class="nur-experte">
   <p class="lab">So viele Halte fallen aus</p>
   <div class="wxrows" id="crows"></div>
@@ -149,10 +153,12 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <div class="wxrows" id="trows"></div>
  </div>
  <div class="leg" id="leg"></div><p class="lab" id="legGrau" style="margin:0 0 6px;font-size:12px" hidden></p>
+ <details class="mehrb x-auf"><summary>Bahnhöfe und schlimmste Tage</summary>
  <p class="lab" id="topLab"></p>
  <ol class="top kurz" id="top"></ol>
  <p class="lab">Die schlimmsten Tage</p>
  <ol class="top kurz" id="days"></ol>
+ </details>
  <div class="nur-experte">
   <p class="lab">Regionen (Wetter vom nächsten Messort)</p>
   <ol class="top" id="regs"></ol>
@@ -219,6 +225,21 @@ function facts(){
  $('facts').innerHTML=h}
 $('facts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[k,v]=b.dataset.act.split(':');st[k]=k==='wx'&&st.wx===v?'alle':v;if(k==='art')st.wx='alle';draw()});
 
+// Ferien und Feiertage: Anteil der Bundesbürger, deren Land an diesem Tag frei hat
+let FER=null;const POP={BW:11.3,BY:13.4,BE:3.8,BB:2.6,HB:.7,HH:1.9,HE:6.4,MV:1.6,NI:8.1,NW:18.1,RP:4.2,SL:1,SN:4.1,ST:2.2,SH:3,TH:2.1},POPT=84.5;
+fetch('ferien.json').then(r=>r.json()).then(f=>{FER=f;if(D)draw()}).catch(()=>{});
+function frei(liste,d,bis){const s=new Set();for(const x of liste)if(x[0]<=d&&d<=(bis?x[1]:x[0]))(x.at(-1)==='alle'?Object.keys(POP):x.at(-1)).forEach(l=>s.add(l));let p=0;s.forEach(l=>p+=POP[l]||0);return p/POPT}
+let KALC=null;
+function kalender(){
+ if(!FER||!D?.tage)return;
+ if(!KALC){KALC=D.tage.map(([d,v])=>{const wd=new Date(d+'T12:00').getDay(),fe=frei(FER.feiertage,d),sf=frei(FER.schulferien,d,1);
+  return[fe>=.5?'f':wd===0||wd===6?'we':sf>=.5?'fe':sf<.1&&fe===0?'sz':null,v]})}
+ const a={sz:[0,0,0,0],fe:[0,0,0,0],we:[0,0,0,0],f:[0,0,0,0]},n={sz:0,fe:0,we:0,f:0};
+ for(const[k,v]of KALC)if(k&&v[st.art]){const x=v[st.art];for(let i=0;i<3;i++)a[k][i]+=x[i];n[k]++}
+ const L={sz:'📚 Schultag',fe:'🏖️ Ferientag',we:'🛋️ Wochenende',f:'🎉 Feiertag'};
+ $('kalLab').hidden=false;
+ bars($('kal'),['sz','fe','we','f'].map(k=>({l:L[k],v:late(a[k]),t:`${n[k]} Tage`})),v=>fmt(v)+' %');
+}
 function bars(el,rows,fmtv){const mx=Math.max(...rows.map(r=>r.v||0),1);
  el.innerHTML=rows.map(r=>`<div class="cr${r.sel?' sel':''}" ${r.w?`data-w="${r.w}"`:''} title="${esc(r.t||'')}"><span>${r.l}</span><i class="${r.c||''}" style="width:${Math.max(2,r.v/mx*100)}%"></i><b>${fmtv(r.v)}</b>${r.s?`<small>${r.s}</small>`:''}</div>`).join('')}
 $('rows').addEventListener('click',e=>{const r=e.target.closest('[data-w]');if(r){st.wx=st.wx===r.dataset.w?'alle':r.dataset.w;draw()}});
@@ -276,7 +297,7 @@ function days(){const a=st.art,rows=D.tage.map(([d,v,w])=>({d,x:v[a],w})).filter
  $('days').innerHTML=top.map((r,i)=>`<li data-i="${i}"><span>${wic(r.w)} ${new Date(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}<br><span class="ln">${fmt(canc(r.x),1)} % fielen aus</span></span><span class="v">${fmt(late(r.x))} %</span></li>`).join('')}
 
 function more(){const g=D.gesamt[st.art]||{};const ks=ORDER.filter(k=>g[k]&&g[k][0]>=300);
- bars($('rows'),ks.map(k=>({w:k,sel:st.wx===k,l:`${WXI[k]} ${WXN[k]}`,v:late(g[k]),s:k==='t'?'':'',t:`${fmt(g[k][0])} Halte`})),v=>fmt(v)+' %');
+ bars($('rows'),ks.map(k=>({w:k,sel:st.wx===k,l:`${WXI[k]} ${WXN[k]}`,v:late(g[k]),s:k==='t'?'':'',t:`${fmt(g[k][0])} Halte`})),v=>fmt(v)+' %');kalender();
  bars($('crows'),ks.map(k=>({l:`${WXI[k]} ${WXN[k]}`,v:canc(g[k]),c:'c'})),v=>fmt(v,1)+' %');
  const z=D.zeit[st.art]||{};bars($('trows'),['werktag','wochenende'].flatMap(we=>Object.keys(ZB).filter(b=>z[`${we}-${b}`]).map(b=>({l:`${we==='werktag'?'Mo–Fr':'Sa, So'} ${ZB[b]}`,v:late(z[`${we}-${b}`].alle)}))),v=>fmt(v)+' %');
  const rg=Object.entries(D.orte).map(([n,o])=>{const v=o.s[st.art];return v&&v.t&&v.n?{n,t:late(v.t),r:late(v.n),c:v.alle}:null}).filter(Boolean).sort((a,b)=>(b.r-b.t)-(a.r-a.t));

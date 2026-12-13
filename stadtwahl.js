@@ -33,15 +33,17 @@
   css.textContent = `.stw{position:relative;display:inline-block;margin:0 0 10px}
     .stw-b{display:inline-flex;align-items:center;gap:6px;font:700 14px Archivo,system-ui;padding:7px 12px;border-radius:999px;border:1px solid light-dark(#d9dde2,#2f3742);background:light-dark(#f3f4f6,#1a1f27);color:inherit;cursor:pointer}
     .stw-b:hover{border-color:#9b1520}.stw-b .pf{font-size:11px;opacity:.7}
-    .stw-l{position:absolute;z-index:2500;top:calc(100% + 6px);left:0;width:min(340px,calc(100vw - 28px));max-height:min(70vh,520px);overflow:auto;background:light-dark(#fff,#151a21);color:light-dark(#111,#e9edf2);
-      border:2px solid #9b1520;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.4);padding:12px;font:14px/1.4 Archivo,system-ui,sans-serif}
+    .stw-l{position:fixed;z-index:2500;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:min(82vh,640px);overflow:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 12px 32px rgba(0,0,0,.4)!important;background:light-dark(#fff,#151a21);color:light-dark(#111,#e9edf2);
+      border:1px solid light-dark(#d9dde2,#2f3742);border-radius:16px;padding:18px 20px 20px;font:15px/1.45 Archivo,system-ui,sans-serif}
+    .stw-kopf{display:flex;align-items:center;justify-content:space-between;font-size:18px;margin:0 0 12px}.stw-x{border:0;background:none;color:inherit;font-size:20px;cursor:pointer;padding:2px 6px}
+    .stw-zwei{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.stw-zwei .gross{margin:0!important;text-align:center!important}
     .stw-l h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:light-dark(#5b6470,#98a2ae);margin:12px 0 6px}
     .stw-l .gross{display:block;width:100%;text-align:left;font:700 14px Archivo,system-ui;padding:9px 10px;border-radius:9px;border:1px solid light-dark(#d9dde2,#2f3742);background:transparent;color:inherit;cursor:pointer;margin-bottom:6px}
     .stw-l form{display:flex;gap:6px}.stw-l input{flex:1;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid light-dark(#d9dde2,#2f3742);background:transparent;color:inherit}
     .stw-l form button{font:700 13px Archivo,system-ui;padding:8px 10px;border-radius:8px;border:0;background:#9b1520;color:#fff;cursor:pointer}
     .stw-hits button{display:block;width:100%;text-align:left;padding:7px 8px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;cursor:pointer}.stw-hits button:hover{background:light-dark(#f3f4f6,#222832)}
     .stw-hits small{color:light-dark(#5b6470,#98a2ae)}
-    .stw-st{display:flex;flex-wrap:wrap;gap:5px}.stw-st button{font:600 13px Archivo,system-ui;padding:5px 9px;border-radius:999px;border:1px solid light-dark(#d9dde2,#2f3742);background:transparent;color:inherit;cursor:pointer}
+    .stw-st{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:7px}.stw-st button{font:600 14px Archivo,system-ui;padding:8px 10px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:999px;border:1px solid light-dark(#d9dde2,#2f3742);background:transparent;color:inherit;cursor:pointer}
     .stw-l button[aria-current=true]{background:#9b1520;border-color:#9b1520;color:#fff}
     .stw-l button:focus-visible,.stw-b:focus-visible{outline:3px solid #9b1520;outline-offset:2px}
     .stw-tipp{display:flex;align-items:center;gap:8px;margin:-4px 0 10px;font-size:13px;color:light-dark(#5b6470,#98a2ae)}
@@ -53,22 +55,24 @@
     box.innerHTML = `<button type="button" class="stw-b" aria-haspopup="true" aria-expanded="false" title="Stadt oder Ort wählen"><span aria-hidden="true">📍</span><span class="stw-n"></span><span class="pf" aria-hidden="true">▾</span></button>`;
     ort(box);
     const knopf = box.querySelector('.stw-b');
-    knopf.onclick = () => { const l = box.querySelector('.stw-l'); l ? schliesse(box) : oeffne(box) };
+    knopf.onclick = e => { e.stopPropagation(); box._l ? schliesse(box) : oeffne(box) };
     return box;
   }
-  function schliesse(box) { box.querySelector('.stw-l')?.remove(); box.querySelector('.stw-b').setAttribute('aria-expanded', 'false') }
+  function schliesse(box) { box._l?.remove(); box._l = null; box.querySelector('.stw-b')?.setAttribute('aria-expanded', 'false') }
   function oeffne(box) {
     const a = lies() || { m: 'hh' };
     const l = document.createElement('div'); l.className = 'stw-l'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-label', 'Stadt wählen');
     const akt = s => (s[0] === 'Hamburg' ? a.m === 'hh' : a.m === 'ort' && a.name === s[0]);
-    l.innerHTML = `<button type="button" class="gross" data-a="ich"${a.m === 'ich' ? ' aria-current="true"' : ''}>📍 Meinen Standort verwenden</button>
+    l.innerHTML = `<div class="stw-kopf"><b>Ort wählen</b><button type="button" class="stw-x" data-a="zu" aria-label="Schließen">✕</button></div>
+      <div class="stw-zwei"><button type="button" class="gross" data-a="ich"${a.m === 'ich' ? ' aria-current="true"' : ''}>📍 Mein Standort</button><button type="button" class="gross" data-a="de"${a.m === 'de' ? ' aria-current="true"' : ''}>🇩🇪 Ganz Deutschland</button></div>
       <form><input type="search" placeholder="Ort oder Adresse suchen" aria-label="Ort oder Adresse suchen"><button type="submit">Suchen</button></form><div class="stw-hits"></div>
-      <h3>Große Städte</h3><div class="stw-st">${STAEDTE.map((s, i) => `<button type="button" data-i="${i}"${akt(s) ? ' aria-current="true"' : ''}>${esc(s[0])}</button>`).join('')}</div>
-      <h3>Überblick</h3><button type="button" class="gross" data-a="de"${a.m === 'de' ? ' aria-current="true"' : ''}>🇩🇪 Ganz Deutschland</button>`;
-    box.appendChild(l); box.querySelector('.stw-b').setAttribute('aria-expanded', 'true');
+      <h3>Große Städte</h3><div class="stw-st">${STAEDTE.map((s, i) => `<button type="button" data-i="${i}"${akt(s) ? ' aria-current="true"' : ''}>${esc(s[0])}</button>`).join('')}</div>`;
+    document.body.appendChild(l); box._l = l; box.querySelector('.stw-b').setAttribute('aria-expanded', 'true');
     const fertig = x => { schliesse(box); setze(x) };
     l.onclick = e => {
+      e.stopPropagation();
       const b = e.target.closest('button'); if (!b || b.type === 'submit') return;
+      if (b.dataset.a === 'zu') return schliesse(box);
       if (b.dataset.a === 'de') return fertig({ m: 'de' });
       if (b.dataset.a === 'ich') {
         if (!navigator.geolocation) { b.textContent = 'Standort wird von diesem Browser nicht unterstützt'; return }
@@ -95,7 +99,8 @@
     };
     setTimeout(() => l.querySelector('input').focus({ preventScroll: true }), 0);
   }
-  document.addEventListener('click', e => { for (const b of document.querySelectorAll('.stw')) if (!b.contains(e.target)) schliesse(b) });
+  document.addEventListener('click', e => { for (const b of document.querySelectorAll('.stw')) if (!b.contains(e.target) && !b._l?.contains(e.target)) schliesse(b) });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const b of document.querySelectorAll('.stw')) schliesse(b) });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.stw').forEach(schliesse) });
 
   function beschrifte(a) {

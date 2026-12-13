@@ -20,6 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="vendor/fonts/archivo.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="legal.css">
 <style>
 /* Rangliste: ruhige Auswertungsseite im Stil von Impressum und Datenschutz, mit Tabellen statt Karte */
@@ -48,7 +50,7 @@ a.stadt{font-weight:600}
 </head>
 <body>
 <main>
-<nav class="pnav" aria-label="Seiten"><a href="route.html">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html" aria-current="page" style="color:var(--ink)">Rangliste</a></nav>
+<nav class="pnav" aria-label="Seiten"><a href="./">Start</a><a href="karte.html">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Züge</a><a href="rangliste.html" aria-current="page">Rangliste</a><a href="route.html">Route</a></nav>
 <h1><img class="logo" src="icon.svg" alt="" width="24" height="24" style="vertical-align:-3px;margin-right:8px">Deutschlands unpünktlichste Linien</h1>
 <p class="lead">Busse, Straßenbahnen, U- und S-Bahnen in 40 Städten, alle 5 Minuten neu gemessen. Gezählt wird, wie viele Fahrten <b>3 Minuten oder mehr</b> zu spät sind – und was das Wetter damit zu tun hat.</p>
 
@@ -156,5 +158,10 @@ window.STAEDTE = [["Augsburg", "augsburg", 48.3654, 10.8856], ["Berlin", "berlin
 })();
 </script>
 <script src="zaehler.js" defer></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/leaflet-maplibre-gl.js"></script>
+<script src="basemap.js"></script>
+<script src="hintergrund.js"></script>
 </body>
 </html>

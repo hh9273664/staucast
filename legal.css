@@ -8,3 +8,4 @@ a{color:inherit}
 .fill{background:#ffe08a;color:#111;padding:0 4px;border-radius:3px;font-weight:600}
 .mute{color:var(--mute);font-size:14px}
 ul{padding-left:20px}li{margin:4px 0}
+.pnav{overflow-x:auto;scrollbar-width:none}.pnav a{white-space:nowrap}

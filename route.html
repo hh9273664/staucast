@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Route in Hamburg bei Regen: Bahn, Rad oder Auto? | Staucast</title>
-<meta name="description" content="Welcher Weg ist in Hamburg bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
+<title>Route bei Regen, Schnee und Glätte: Bahn, Rad oder Auto? | Staucast</title>
+<meta name="description" content="Welcher Weg ist bei Regen, Schnee oder Sonne am schnellsten, in Hamburg und ganz Deutschland? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
 <link rel="canonical" href="https://staucast.de/route.html">
 <meta name="theme-color" content="#0e1116">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,8 +12,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Staucast">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="Route in Hamburg bei Regen: Bahn, Rad oder Auto?">
-<meta property="og:description" content="Welcher Weg ist in Hamburg bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
+<meta property="og:title" content="Route bei Regen, Schnee und Glätte: Bahn, Rad oder Auto?">
+<meta property="og:description" content="Welcher Weg ist bei Regen, Schnee oder Sonne am schnellsten, in Hamburg und ganz Deutschland? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
 <meta property="og:url" content="https://staucast.de/route.html">
 <meta property="og:image" content="https://staucast.de/og.png">
 <meta property="og:image:width" content="1200">
@@ -80,10 +80,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <body>
 <div id="map" role="application" aria-label="Karte Hamburg"></div>
 <aside class="panel">
- <nav class="pnav" aria-label="Seiten"><a href="route.html" aria-current="page">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html">Rangliste</a></nav>
+ <nav class="pnav" aria-label="Seiten"><a href="./">Start</a><a href="karte.html">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Züge</a><a href="rangliste.html">Rangliste</a><a href="route.html" aria-current="page">Route</a></nav>
   <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Route bei jedem Wetter</h1>
  <p class="sub">Bahn, Bus, Rad oder Auto – was ist bei diesem Wetter schneller?</p>
- <label class="f" for="qA">Von</label>
+ <label class="f" for="qA">Von <button class="swap" type="button" id="hierA" title="Deinen Standort als Start nehmen (wird nur hier im Browser verwendet)">📍 Mein Standort</button></label>
  <div class="inp"><input id="qA" autocomplete="off" placeholder="Haltestelle, Ort oder Adresse" role="combobox" aria-expanded="false" aria-controls="sA"><button class="star" type="button" id="stA" aria-label="Start merken" title="Start merken" disabled>☆</button><button class="pin" style="background:#2ea836" tabindex="-1" aria-hidden="true">A</button><ul class="sugg" id="sA" role="listbox" hidden></ul></div>
  <label class="f" for="qB">Nach <button class="swap" type="button" id="swap">⇅ tauschen</button></label>
  <div class="inp"><input id="qB" autocomplete="off" placeholder="Haltestelle, Ort oder Adresse" role="combobox" aria-expanded="false" aria-controls="sB"><button class="star" type="button" id="stB" aria-label="Ziel merken" title="Ziel merken" disabled>☆</button><button class="pin" style="background:#e4002b" tabindex="-1" aria-hidden="true">B</button><ul class="sugg" id="sB" role="listbox" hidden></ul></div>
@@ -177,6 +177,10 @@ const DE=x=>x.lat>47.2&&x.lat<55.1&&x.lon>5.8&&x.lon<15.1;
 async function geocode(q){const c=map.getCenter(),d=await (await fetch(`${TR}/geocode?text=${encodeURIComponent(q)}&language=de&place=${c.lat.toFixed(3)},${c.lng.toFixed(3)}`)).json();return d.filter(DE)}
 function drawPins(){pinLayer.clearLayers();for(const[k,col]of[['A','#2ea836'],['B','#e4002b']])if(P[k])L.marker([P[k].lat,P[k].lon],{draggable:true,icon:L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);width:28px;height:28px;border-radius:50% 50% 50% 0;rotate:-45deg;background:${col};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"><span style="display:block;rotate:45deg;color:#fff;font:700 13px/24px Archivo;text-align:center">${k}</span></div>`,iconSize:[0,0]}),title:k==='A'?'Start':'Ziel'})
  .on('dragend',e=>{const ll=e.target.getLatLng();setPt(k,ll.lat,ll.lng,`Punkt ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}`)}).addTo(pinLayer)}
+$('hierA').onclick=()=>{const b=$('hierA');if(!navigator.geolocation){b.textContent='Standort nicht verfügbar';return}
+ b.textContent='📍 Standort wird abgefragt …';
+ navigator.geolocation.getCurrentPosition(p=>{b.textContent='📍 Mein Standort';setPt('A',p.coords.latitude,p.coords.longitude,'Mein Standort');lastK='B';map.setView([p.coords.latitude,p.coords.longitude],14);if(P.B)run();else $('qB').focus()},
+  ()=>{b.textContent='📍 Standort nicht freigegeben'},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})};
 map.on('click',e=>{const k=!P.A?'A':!P.B?'B':'B';setPt(k,e.latlng.lat,e.latlng.lng,`Punkt ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`)});
 for(const k of['A','B']){
  const inp=$('q'+k),ul=$('s'+k);let t,items=[],sel=-1;
