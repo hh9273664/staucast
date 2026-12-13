@@ -207,7 +207,7 @@ def seite(stadt, info, d, alle):
 <script>window.STADT={cfg}</script>
 <script src="/stadt.js" defer></script>
 <script src="/stadtwahl.js" defer></script>
-<script src="/menue.js" defer></script><script src="/zaehler.js" defer></script>
+<script src="/menue.js" defer></script><script src="/hintergrund.js" defer></script><script src="/zaehler.js" defer></script>
 </body>
 </html>
 """
@@ -241,7 +241,7 @@ def main():
 <h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Zugverspätungen und Wetter in deutschen Städten</h1><p class="lead">Abfahrten am Hauptbahnhof in Echtzeit, Wetter und wie pünktlich die Züge bei Regen, Schnee und Sturm sind.</p>
 <ul class="spalten">{liste}</ul>
 <p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></p></main>
-<script src="/menue.js" defer></script><script src="/zaehler.js" defer></script></body></html>
+<script src="/menue.js" defer></script><script src="/hintergrund.js" defer></script><script src="/zaehler.js" defer></script></body></html>
 """)
     # Sitemap ergänzen (nur in der fertigen Webseite, nicht im Arbeitsordner)
     sm = os.path.join(out, "sitemap.xml")

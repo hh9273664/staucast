@@ -44,7 +44,8 @@ window.HHBase = function (map, o = {}) {
 window.HHBase.autobahnNetz = function (lay, an) {
   if (!lay || !lay.getMaplibreMap) return;
   lay._abAn = an;
-  const m = lay.getMaplibreMap(); if (!m) return;
+  const m = lay.getMaplibreMap();
+  if (!m) { clearTimeout(lay._abT); lay._abT = setTimeout(() => window.HHBase.autobahnNetz(lay, lay._abAn), 300); return }
   const setz = () => {
     if (!m.getLayer('sc-autobahn')) {
       const src = Object.keys(m.getStyle().sources).find(s => m.getStyle().sources[s].type === 'vector');
@@ -56,5 +57,5 @@ window.HHBase.autobahnNetz = function (lay, an) {
     }
     m.setLayoutProperty('sc-autobahn', 'visibility', lay._abAn ? 'visible' : 'none');
   };
-  m.isStyleLoaded() ? setz() : m.once('idle', setz);
+  if (m.isStyleLoaded()) setz(); else { m.once('idle', setz); m.once('styledata', () => setTimeout(setz, 0)) }
 };

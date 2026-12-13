@@ -85,7 +85,7 @@
   async function stadtweit() {
     try {
       const now = Date.now(), q = new URLSearchParams({ zoom: 14, min: `${C.lat - .07},${C.lon - .11}`, max: `${C.lat + .07},${C.lon + .11}`,
-        startTime: new Date(now - 30e3).toISOString(), endTime: new Date(now + 60e3).toISOString() });
+        startTime: new Date(now - 120e3).toISOString(), endTime: new Date(now + 180e3).toISOString() });
       const r = await fetch(`${TR}/map/trips?${q}`); if (!r.ok) throw new Error(r.status);
       const segs = await r.json(), fahrt = new Map();
       // je Fahrt der Abschnitt, der gerade gefahren wird (oder der nächste), mit seiner Echtzeit-Verspätung
@@ -96,7 +96,14 @@
         const alt = fahrt.get(id); if (!alt || Math.abs(dep - now) < Math.abs(alt.dep - now)) fahrt.set(id, { g, d, line, mode: x.mode, dep });
       }
       const f = [...fahrt.values()];
-      if (f.length < 20) { set('oepnv', '<p class="mute">Für diese Stadt gibt es gerade zu wenige Echtzeitdaten.</p>'); return }
+      if (f.length < 12) {  // gerade wenig unterwegs: Stand von heute aus der eigenen Messung zeigen
+        try {
+          const rl = await (await fetch('https://motis.staucast.de/daten/rangliste.json')).json();
+          const s = (rl.heute?.staedte || []).find(x => x.stadt === C.name);
+          if (s && s.n >= 50) { set('oepnv', `<p><b>${Math.round(s.spaet * 100)} %</b> von ${s.n.toLocaleString('de-DE')} heute gemessenen Fahrten waren mindestens 3 Minuten zu spät, im Schnitt ${s.schnitt.toLocaleString('de-DE')} Minuten.</p><p class="mute">Gerade sind nur wenige Fahrten mit Echtzeit unterwegs; die Zahl oben ist der Stand von heute. <a href="/rangliste.html">Unpünktlichste Linien</a></p>`); return }
+        } catch (e) {}
+        set('oepnv', '<p class="mute">Gerade sind nur wenige Fahrten mit Echtzeit unterwegs. <a href="/rangliste.html">Zur Rangliste</a></p>'); return
+      }
       const sp = f.filter(x => x.d >= 3), pc = n => Math.round(n * 100);
       const gruppen = [...new Set(f.map(x => x.g))].map(g => { const a = f.filter(x => x.g === g), s = a.filter(x => x.d >= 3); return { g, n: a.length, s: s.length } })
         .filter(x => x.n >= 5).sort((a, b) => b.n - a.n);

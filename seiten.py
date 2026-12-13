@@ -109,7 +109,7 @@ def fuss(gruppe, links, cfg=None):
             '<p class="staedte"><a href="/autobahn/">Alle Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · '
             '<a href="/linie/">Hamburger Linien</a> · <a href="/wetter/">Verspätungen bei Schnee</a> · <a href="/unfaelle/">Unfälle bei Glätte</a> · <a href="/stadt/">Städte</a></p>'
             '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
-            f'<a href="/datenschutz.html">Datenschutz</a></p></footer>\n</main>\n{cfg}<script src="/menue.js" defer></script><script src="/zaehler.js" defer></script>\n</body>\n</html>\n')
+            f'<a href="/datenschutz.html">Datenschutz</a></p></footer>\n</main>\n{cfg}<script src="/menue.js" defer></script><script src="/hintergrund.js" defer></script><script src="/zaehler.js" defer></script>\n</body>\n</html>\n')
 
 
 def wetterzeile(wetter, orte):
