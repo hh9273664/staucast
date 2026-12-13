@@ -7,6 +7,7 @@ Fest in der Seite (für Google lesbar): was beim Bauen bekannt war (Staus, häuf
 Pünktlichkeit, Wetter). Live im Browser (seiten.js): aktuelle Staus und Wetter, ohne dass die Seite neu gebaut wird.
 """
 import datetime as dt, html, json, os, re, sys, urllib.request
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://staucast.de"
@@ -419,7 +420,11 @@ def main():
         t = open(sm, encoding="utf-8").read()
         neu = "".join(f"  <url><loc>{SITE}{p}</loc><changefreq>hourly</changefreq><priority>{'0.6' if p.count('/') <= 2 else '0.7'}</priority></url>\n"
                       for p in pfade if f"<loc>{SITE}{p}</loc>" not in t)
-        open(sm, "w", encoding="utf-8", newline="\n").write(t.replace("</urlset>", neu + "</urlset>"))
+        t = t.replace("</urlset>", neu + "</urlset>")
+        # Änderungsdatum für alle Seiten: die Zahlen darauf werden täglich neu berechnet
+        heute = dt.datetime.now(dt.timezone.utc).astimezone(ZoneInfo("Europe/Berlin")).date().isoformat()
+        t = re.sub(r"</loc>(?!<lastmod>)", f"</loc><lastmod>{heute}</lastmod>", t)
+        open(sm, "w", encoding="utf-8", newline="\n").write(t)
     print(len(pfade), "Themenseiten:", sum(p.startswith("/autobahn/") for p in pfade), "Autobahn,",
           sum(p.startswith("/baustellen/") for p in pfade), "Baustellen,", sum(p.startswith("/linie/") for p in pfade), "Linien")
 
