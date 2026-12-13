@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Route in Hamburg bei Regen: Bahn, Rad oder Auto? | Staucast</title>
-<meta name="description" content="Welcher Weg ist in Hamburg bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
+<title>Route bei Regen: Bahn, Rad oder Auto? | Staucast</title>
+<meta name="description" content="Welcher Weg ist bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – deutschlandweit, mit Wettervorhersage und Verspätungen.">
 <link rel="canonical" href="https://staucast.de/route.html">
 <meta name="theme-color" content="#0e1116">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,13 +12,13 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Staucast">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="Route in Hamburg bei Regen: Bahn, Rad oder Auto?">
-<meta property="og:description" content="Welcher Weg ist in Hamburg bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – mit Wettervorhersage und echten Verspätungen.">
+<meta property="og:title" content="Route bei Regen: Bahn, Rad oder Auto?">
+<meta property="og:description" content="Welcher Weg ist bei Regen, Schnee oder Sonne am schnellsten? Bahn, Bus, Rad und Auto im Vergleich – deutschlandweit, mit Wettervorhersage und Verspätungen.">
 <meta property="og:url" content="https://staucast.de/route.html">
 <meta property="og:image" content="https://staucast.de/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Staucast – Busse, Bahnen und Stau in Hamburg">
+<meta property="og:image:alt" content="Staucast – Stau, Bus und Bahn live in Deutschland">
 <meta name="twitter:card" content="summary_large_image">
 <script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -78,7 +78,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 </style>
 </head>
 <body>
-<div id="map" role="application" aria-label="Karte Hamburg"></div>
+<div id="map" role="application" aria-label="Karte"></div>
 <aside class="panel">
  <nav class="pnav" aria-label="Seiten"><a href="route.html" aria-current="page">Route</a><a href="./">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Bahn</a><a href="rangliste.html">Rangliste</a></nav>
   <h1><img class="logo" src="icon.svg" alt="" width="24" height="24">Route bei jedem Wetter</h1>
@@ -109,8 +109,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   <li>Feiertage und Schulferien: <a href="https://infranode.dev" target="_blank" rel="noopener">InfraNode</a>, gemeinfrei</li>
   <li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL); Darstellung mit <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> und <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>; Schrift Archivo (SIL OFL)</li>
  </ul></details>
- <details class="staedte-box" style="font-size:12px;margin-top:8px"><summary style="cursor:pointer;opacity:.75">Zugverspätungen in anderen Städten</summary><p style="line-height:1.8;margin:6px 0 0"><a href="stadt/augsburg/">Augsburg</a> · <a href="stadt/berlin/">Berlin</a> · <a href="stadt/bremen/">Bremen</a> · <a href="stadt/cottbus/">Cottbus</a> · <a href="stadt/dortmund/">Dortmund</a> · <a href="stadt/dresden/">Dresden</a> · <a href="stadt/duesseldorf/">Düsseldorf</a> · <a href="stadt/erfurt/">Erfurt</a> · <a href="stadt/flensburg/">Flensburg</a> · <a href="stadt/frankfurt/">Frankfurt</a> · <a href="stadt/freiburg/">Freiburg</a> · <a href="stadt/fulda/">Fulda</a> · <a href="stadt/greifswald/">Greifswald</a> · <a href="stadt/goettingen/">Göttingen</a> · <a href="stadt/halle-saale/">Halle (Saale)</a> · <a href="stadt/hamburg/">Hamburg</a> · <a href="stadt/hannover/">Hannover</a> · <a href="stadt/hof/">Hof</a> · <a href="stadt/kassel/">Kassel</a> · <a href="stadt/kempten/">Kempten</a> · <a href="stadt/kiel/">Kiel</a> · <a href="stadt/koblenz/">Koblenz</a> · <a href="stadt/koeln/">Köln</a> · <a href="stadt/leipzig/">Leipzig</a> · <a href="stadt/magdeburg/">Magdeburg</a> · <a href="stadt/mannheim/">Mannheim</a> · <a href="stadt/muenchen/">München</a> · <a href="stadt/muenster/">Münster</a> · <a href="stadt/nuernberg/">Nürnberg</a> · <a href="stadt/oldenburg/">Oldenburg</a> · <a href="stadt/osnabrueck/">Osnabrück</a> · <a href="stadt/passau/">Passau</a> · <a href="stadt/regensburg/">Regensburg</a> · <a href="stadt/rostock/">Rostock</a> · <a href="stadt/saarbruecken/">Saarbrücken</a> · <a href="stadt/schwerin/">Schwerin</a> · <a href="stadt/stuttgart/">Stuttgart</a> · <a href="stadt/trier/">Trier</a> · <a href="stadt/ulm/">Ulm</a> · <a href="stadt/wuerzburg/">Würzburg</a></p></details>
- <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75">Statistik nur mit deiner Einwilligung. <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+ <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="stadt/">40 Städte</a> · <a href="linie/">Hamburger Linien</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a><br>Statistik nur mit deiner Einwilligung.</p>
 </aside>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/maplibre-gl.js"></script>
@@ -406,6 +405,7 @@ function drawRoutes(sel){
  if(m){const lat=+m[1],lon=+m[2];if(lat>47&&lat<55.2&&lon>5.5&&lon<15.5){setPt('A',lat,lon,m[3]);map.setView([lat,lon],12);$('qB').focus()}}}
 </script>
 <script src="stadtwahl.js" defer></script>
+<script src="menue.js" defer></script>
 <script src="zaehler.js" defer></script>
 </body>
 </html>

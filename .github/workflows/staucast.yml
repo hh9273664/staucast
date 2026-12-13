@@ -120,6 +120,10 @@ jobs:
             echo "neu=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Daten vom eigenen Server zwischenspeichern (für die Autobahn- und Baustellenseiten)
+        if: steps.auswerten.outputs.neu == 'true'
+        run: python seiten.py --cache || true
+
       - name: Datenstand sichern
         run: |
           cd data
