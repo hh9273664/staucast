@@ -80,7 +80,7 @@ ${k('/linie/', '🚌', 'Hamburger Linien', 'Pünktlichkeit jeder Linie')}
 ${k('/stadt/', '🏙️', 'Alle 40 Städte', 'Bus, Bahn und Wetter im Überblick')}
 </div>
 <div class="g">Städte</div><div class="st">${STAEDTE.map(([n, s]) => `<a href="/stadt/${s}/">${n}</a>`).join('')}</div>
-<div class="klein"><a href="/impressum.html">Impressum</a><a href="/datenschutz.html">Datenschutz</a><a href="#" data-einst>Datenschutz-Einstellungen</a></div>`;
+<div class="g">Einstellungen</div><div class="klein"><a href="/impressum.html">Impressum</a><a href="/datenschutz.html">Datenschutz</a><a href="#" data-einst>Datenschutz-Einstellungen</a></div>`;
   document.body.appendChild(box);
   nav.appendChild(b);
   const zu = () => { box.hidden = true; b.setAttribute('aria-expanded', 'false') };

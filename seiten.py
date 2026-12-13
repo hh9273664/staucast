@@ -105,7 +105,11 @@ def kopf(titel, desc, url, ld=None):
 
 def fuss(gruppe, links, cfg=None):
     cfg = f"<script>window.SEITE={json.dumps(cfg, ensure_ascii=False)}</script>\n<script src=\"/seiten.js\" defer></script>\n" if cfg else ""
-    return (f'<footer><h2>{e(gruppe)}</h2><p class="staedte">{links}</p>'
+    n = links.count("<a ")
+    # lange Listen (über 200 Linien) zugeklappt: die Links bleiben für Suchmaschinen da, die Seite wird ruhiger
+    liste = (f'<details class="alle"><summary>{e(gruppe)} <span class="mute">({n})</span></summary><p class="staedte">{links}</p></details>' if n > 60
+             else f'<h2>{e(gruppe)}</h2><p class="staedte">{links}</p>')
+    return (f'<footer>{liste}'
             '<p class="staedte"><a href="/autobahn/">Alle Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · '
             '<a href="/linie/">Hamburger Linien</a> · <a href="/wetter/">Verspätungen bei Schnee</a> · <a href="/unfaelle/">Unfälle bei Glätte</a> · <a href="/stadt/">Städte</a></p>'
             '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '

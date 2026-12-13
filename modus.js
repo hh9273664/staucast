@@ -21,7 +21,9 @@ html:not(.experte) ol.kurz>li:nth-child(n+4){display:none}
 .xmode .sw{margin-left:auto;flex:none;width:38px;height:22px;border-radius:11px;background:#3a414b;position:relative;transition:background .15s}
 .xmode .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
 .xmode[aria-checked="true"] .sw{background:#2ea836}
-.xmode[aria-checked="true"] .sw::after{transform:translateX(16px)}`;
+.xmode[aria-checked="true"] .sw::after{transform:translateX(16px)}
+.mehr-box .xmode{margin:0;border:1px solid light-dark(#d9dde2,#2f3742);border-radius:12px;padding:11px 12px;min-height:44px;font-size:14px}
+.mehr-box .xmode small{display:block;margin:2px 0 0}`;
   document.head.appendChild(st);
 
   const openAll = () => {
@@ -40,7 +42,8 @@ html:not(.experte) ol.kurz>li:nth-child(n+4){display:none}
 
   const go = () => {
     const p = document.querySelector('.panel');
-    if (p && !p.querySelector('.xmode')) {
+    const menue = document.querySelector('.mehr-box');
+    if ((menue || p) && !document.querySelector('.xmode')) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'xmode';
@@ -48,10 +51,11 @@ html:not(.experte) ol.kurz>li:nth-child(n+4){display:none}
       b.setAttribute('aria-checked', String(an));
       b.innerHTML = '<span>Expertenmodus<small>mehr Zahlen und Filter</small></span><span class="sw" aria-hidden="true"></span>';
       b.addEventListener('click', () => setze(!an));
-      // Oben, direkt unter Überschrift und Untertitel (Live-Karte: am Anfang des einklappbaren Teils).
-      const body = p.querySelector('.body');
-      const subs = p.querySelectorAll(':scope > .sub, :scope > #hhTeil > .sub');
-      if (body) body.prepend(b);
+      // Im Menü „Mehr“ (menue.js), damit die Seitenleiste ruhig bleibt; ohne Menü oben unter der Überschrift
+      const body = p?.querySelector('.body');
+      const subs = p ? p.querySelectorAll(':scope > .sub, :scope > #hhTeil > .sub') : [];
+      if (menue) menue.insertBefore(b, menue.querySelector('.klein'));
+      else if (body) body.prepend(b);
       else if (subs.length) subs[subs.length - 1].after(b);
       else p.prepend(b);
     }

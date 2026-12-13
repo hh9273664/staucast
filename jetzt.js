@@ -214,13 +214,16 @@ window.HHJetzt = function (el, o) {
     if (!w) return row('wx', '🌤', 'Wetter', 'lädt …', 'none');
     if (w.err) return row('wx', '🌤', 'Wetter', 'nicht erreichbar', 'none');
     const ic = WXI[w.icon] || (w.kind === 'schnee' ? '❄️' : w.kind === 'nass' ? '🌧' : '🌤');
+    // kompakte Ansicht: eine Zeile wie die anderen, Warnung als ⚠ dahinter
+    const kurz = row('wxk', ic, 'Wetter', `${w.temp != null ? Math.round(w.temp) + ' °C, ' : ''}${WXN[w.kind]}${(w.warn || []).length ? ' ⚠' : ''}`,
+      (w.warn || []).some(a => SEV.indexOf(a.severity) >= 2) ? 'bad' : w.kind === 'trocken' ? 'ok' : w.kind === 'schnee' ? 'bad' : 'mid', '', 'mehr').replace('class="j-row"', 'class="j-row j-k"');
     if (w.de) {
       const z = w.zahl, teile = [['nass', 'Regen'], ['schnee', 'Schnee'], ['trocken', 'trocken'], ['hitze', 'Hitze']].filter(([k]) => z[k]).map(([k, n]) => `${n} in ${z[k]}`);
       const dd = `Durchschnitt aus ${w.n} Städten: ${teile.join(', ')} ${w.n === 1 ? 'Stadt' : 'Städten'}.` + (w.tmin != null ? ` Zwischen ${Math.round(w.tmin)} und ${Math.round(w.tmax)} °C.` : '');
       const tone = w.kind === 'trocken' ? 'ok' : w.kind === 'schnee' ? 'bad' : 'mid';
       const sw = w.glattN || w.frost ? row('sw', '🛣', 'Straßenwetter', w.glattN ? `Glätte in ${w.glattN} ${w.glattN === 1 ? 'Stadt' : 'Städten'}` : `Frost in ${w.frost} ${w.frost === 1 ? 'Stadt' : 'Städten'}`, w.glattN ? 'bad' : 'mid',
         w.glattN ? 'Nass bei 1 °C oder kälter: Brücken und Radwege zuerst glatt (Schätzung). Amtliche Warnungen siehst du, wenn du eine Stadt wählst.' : 'Um 0 °C, aber gerade trocken.', '') : '';
-      return `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
+      return kurz + `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
         `<span class="j-wt"><b>${w.temp != null ? 'Ø ' + Math.round(w.temp) + ' °C' : ''}</b><span>${WXN[w.kind]} · ${esc(w.ort)}</span></span>` +
         `<button type="button" class="j-radar${o.radarOn && o.radarOn() ? ' an' : ''}" title="Regenradar auf der Karte">Radar</button></div><div class="j-d">${dd}</div></div>` + sw;
     }
@@ -242,12 +245,12 @@ window.HHJetzt = function (el, o) {
     // Straßenwetter: nur im Winterhalbjahr bzw. wenn es kalt wird
     const amtGlatt = (w.warn || []).find(a => GLATT.test(a.event_de || ''));
     let strasse = '';
-    if (w.glatt || amtGlatt || (isFinite(w.tmin) && w.tmin <= 3)) {
-      const v = amtGlatt ? 'Glätte-Warnung' : w.glatt ? (w.glatt.t <= now ? 'Glättegefahr' : `Glätte ab ${hm(w.glatt.t)}`) : 'keine Glätte';
+    if (w.glatt || amtGlatt) {
+      const v = amtGlatt ? 'Glätte-Warnung' : w.glatt.t <= now ? 'Glättegefahr' : `Glätte ab ${hm(w.glatt.t)}`;
       const dd = `Tiefstwert <b>${Math.round(w.tmin)} °C</b>.` + (amtGlatt ? ` Amtliche Warnung vor ${esc(EV(amtGlatt.event_de))}.` : w.glatt ? ' Nässe um 0 °C: Brücken und Radwege zuerst glatt (Schätzung).' : '');
       strasse = row('sw', '🛣', 'Straßenwetter', v, amtGlatt || (w.glatt && w.glatt.t <= now) ? 'bad' : w.glatt ? 'mid' : 'ok', dd, '');
     }
-    return (warn ? `<div class="j-warns">${warn}</div>` : '') + `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
+    return kurz + (warn ? `<div class="j-warns">${warn}</div>` : '') + `<div class="j-row j-wx" style="--tone:${TONE[tone]}"><div class="j-wtop"><span class="j-wic" aria-hidden="true">${ic}</span>` +
       `<span class="j-wt"><b>${w.temp != null ? Math.round(w.temp) + ' °C' : ''}</b><span>${WXN[w.kind]}${w.ort ? ' · ' + esc(w.ort) : ''}</span></span>` +
       `<button type="button" class="j-radar${o.radarOn && o.radarOn() ? ' an' : ''}" title="Regenradar auf der Karte">Radar</button></div>` +
       (leiste ? `<div class="j-wl" aria-label="Die nächsten Stunden">${leiste}</div>` : '') + `<div class="j-d">${d}</div></div>` + strasse;
@@ -315,7 +318,7 @@ window.HHJetzt = function (el, o) {
     el.querySelector('.j-time').textContent = st.length ? 'Stand ' + hm(st[0]) : '';
   }
 
-  el.innerHTML = `<div class="j-head"><button type="button" class="j-area" aria-expanded="false" title="Gebiet wählen"><b class="j-name"></b><span aria-hidden="true">▾</span></button><span class="j-time"></span><button type="button" class="j-min" aria-expanded="true" title="Einklappen">–</button></div>` +
+  el.innerHTML = `<div class="j-head"><button type="button" class="j-area" aria-expanded="false" title="Gebiet wählen"><b class="j-name"></b><span aria-hidden="true">▾</span></button><span class="j-time"></span><button type="button" class="j-min" aria-expanded="true" title="Nur die Übersicht zeigen">Weniger</button></div>` +
     `<div class="j-sel" hidden><div class="j-seg">${[['hh', 'Hamburg'], ['ich', 'Um mich'], ['ort', 'Ort …'], ['de', 'Deutschland']].map(([m, n]) => `<button type="button" data-m="${m}">${n}</button>`).join('')}</div>` +
     `<form class="j-ort" hidden><input type="search" placeholder="Ort oder Adresse in Deutschland" aria-label="Ort oder Adresse"><button type="submit">Suchen</button></form><div class="j-hits"></div>` +
     `<div class="j-rad" hidden><span>Umkreis</span>${RADIEN.map(r => `<button type="button" data-r="${r}">${r} km</button>`).join('')}</div></div><div class="j-rows"></div>`;
@@ -361,8 +364,13 @@ window.HHJetzt = function (el, o) {
     if (e.target.closest('.j-radar')) { o.onRadar && o.onRadar(); render(); return }
     if (e.target.closest('.j-warn')) { o.onWarn && o.onWarn(); return }
     const ln = e.target.closest('.j-line'); if (ln) { o.onLine && o.onLine(ln.dataset.line); return }
-    if (e.target.closest('.j-min')) { const m = el.classList.toggle('min'), b = el.querySelector('.j-min'); b.textContent = m ? '+' : '–'; b.title = m ? 'Ausklappen' : 'Einklappen'; b.setAttribute('aria-expanded', String(!m)); return }
-    const h = e.target.closest('.j-h'); if (!h) return;
+    const h = e.target.closest('.j-h');
+    if (e.target.closest('.j-min') || h?.dataset.act === 'mehr') {
+      const m = el.classList.toggle('min'), b = el.querySelector('.j-min'); b.textContent = m ? 'Details' : 'Weniger'; b.title = m ? 'Mehr Details zeigen' : 'Nur die Übersicht zeigen'; b.setAttribute('aria-expanded', String(!m));
+      if (e.isTrusted) try { localStorage.setItem('staucast.jetzt-details', m ? '0' : '1') } catch (x) {}
+      return;
+    }
+    if (!h) return;
     const a = h.dataset.act;
     if (a === 'late') o.onLate && o.onLate();
     else if (a === 'traffic') o.onTraffic && o.onTraffic();

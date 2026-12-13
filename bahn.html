@@ -77,6 +77,11 @@ ol.top li.sel{background:light-dark(#eef2f7,#1b2330)}
 ol.top li.sep{cursor:default;color:var(--mute);font-size:12px;border-top:none;padding-top:12px}
 .src{font-size:12px;color:var(--mute);margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}
 .src summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.fuss{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:10px 0 0;border-top:1px solid var(--line);padding-top:6px;font-size:12px}
+.fuss>a{color:var(--mute);min-height:28px;display:inline-flex;align-items:center}
+.fuss .src{margin:0;border:0;padding:0}.fuss .src summary{min-height:28px;font-weight:500;text-decoration:underline;text-underline-offset:2px}
+.fuss .src[open]{flex:1 1 100%;order:9;border-top:1px solid var(--line);padding-top:4px}
+.legal{font-size:12px;margin:4px 0 0;opacity:.75}
 .src ul{margin:4px 0 0;padding-left:16px}.src li{margin:3px 0}.src a{color:inherit}
 .kpi b svg{width:18px;height:18px;vertical-align:-1px;margin-right:6px}
 .dots{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:-2px 0 8px}.dots span{display:inline-flex;align-items:center;gap:5px}
@@ -164,14 +169,17 @@ details.opt>summary .cur{margin-left:auto;font-weight:400;color:var(--mute);font
   <ol class="top" id="regs"></ol>
   <p class="warn" id="note"></p>
  </div>
- <details class="src"><summary>Was ist das?</summary><p>Für jeden Halt eines DB-Zugs in Deutschland – Ankunft oder Abfahrt – steht fest, wie spät er war und ob er ausfiel. Dazu legt Staucast das Wetter, das zu dieser Stunde am nächstgelegenen von 40 Messorten des Deutschen Wetterdienstes herrschte. So sieht man, wie viel Regen, Schnee, Sturm und Hitze ausmachen, für ganz Deutschland und für jeden Bahnhof.</p><p>Zu spät heißt wie bei der DB: ab 6 Minuten. Sturm heißt Böen ab 62 km/h (Windstärke 8), Hitze ab 28 °C, Schnee/Glätte: Schnee, Schneeregen oder Niederschlag bei höchstens 1 °C. Ersatzbusse zählen nicht mit.</p></details>
- <details class="src"><summary>Quellen und Lizenzen</summary><p id="dataInfo" style="margin:4px 0"></p><ul>
+ <div class="fuss">
+  <a href="stadt/">40 Städte</a><a href="linie/">Hamburger Linien</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a>
+  <details class="src"><summary>Über diese Seite</summary><p>Für jeden Halt eines DB-Zugs in Deutschland – Ankunft oder Abfahrt – steht fest, wie spät er war und ob er ausfiel. Dazu legt Staucast das Wetter, das zu dieser Stunde am nächstgelegenen von 40 Messorten des Deutschen Wetterdienstes herrschte. So sieht man, wie viel Regen, Schnee, Sturm und Hitze ausmachen, für ganz Deutschland und für jeden Bahnhof.</p><p>Zu spät heißt wie bei der DB: ab 6 Minuten. Sturm heißt Böen ab 62 km/h (Windstärke 8), Hitze ab 28 °C, Schnee/Glätte: Schnee, Schneeregen oder Niederschlag bei höchstens 1 °C. Ersatzbusse zählen nicht mit.</p></details>
+  <details class="src"><summary>Quellen</summary><p id="dataInfo" style="margin:4px 0"></p><ul>
   <li>Zugdaten: <a href="https://developers.deutschebahn.com" target="_blank" rel="noopener">Deutsche Bahn</a>, Timetables-API, gesammelt von <a href="https://huggingface.co/datasets/piebro/deutsche-bahn-data" target="_blank" rel="noopener">piebro/deutsche-bahn-data</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>; ausgewertet von Staucast</li>
   <li>Wetter: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a> über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a></li>
   <li>Lage der Bahnhöfe: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener">CC0</a></li>
   <li>Karte: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Daten <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a> (ODbL)</li>
  </ul></details>
- <p class="legal" style="font-size:12px;margin:8px 0 0;opacity:.75"><a href="stadt/">40 Städte</a> · <a href="linie/">Hamburger Linien</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a><br>Statistik nur mit deiner Einwilligung.</p>
+ </div>
+ <p class="legal">Statistik nur mit deiner Einwilligung.</p>
 </aside>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/maplibre-gl.js"></script>

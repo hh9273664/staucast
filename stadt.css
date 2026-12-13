@@ -30,6 +30,7 @@ th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
 .quelle{margin-top:26px}
 footer{margin-top:34px;border-top:1px solid var(--line);padding-top:6px}
 footer h2{font-size:15px}
+footer details.alle{margin:16px 0 10px}footer details.alle>summary{cursor:pointer;font-weight:700;font-size:15px;min-height:32px;display:flex;align-items:center;gap:6px}footer details.alle>summary .mute{font-weight:400}footer details.alle>summary::after{content:"▾";color:var(--mute);font-weight:400}footer details.alle[open]>summary::after{content:"▴"}
 .staedte{font-size:14px;line-height:1.9}
 .staedte a{text-decoration:none;color:var(--mute)}.staedte a:hover,.staedte a[aria-current]{color:var(--ink);text-decoration:underline}
 .spalten{columns:3 160px;padding-left:18px}

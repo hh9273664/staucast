@@ -117,15 +117,6 @@
     // Stadtseite: zeigt immer ihre eigene Stadt an
     if (root && window.STADT) a = window.STADT.name === 'Hamburg' ? { m: 'hh' } : { m: 'ort', name: window.STADT.name, c: [window.STADT.lat, window.STADT.lon] };
     beschrifte(a || { m: 'hh' });
-    // einmaliger Tipp auf der Live-Karte, solange nichts gewählt ist
-    let gesehen = false; try { gesehen = !!localStorage.getItem(HINWEIS) } catch (e) {}
-    if (!lies() && !gesehen && document.body.dataset.seite === 'live') {
-      const t = document.createElement('div'); t.className = 'stw-tipp';
-      t.innerHTML = '<span>Nicht in Hamburg? <a href="#">Stadt wählen</a></span><button type="button" aria-label="Hinweis schließen">×</button>';
-      box.insertAdjacentElement('afterend', t);
-      t.querySelector('a').onclick = e => { e.preventDefault(); e.stopPropagation(); oeffne(box) };
-      t.querySelector('button').onclick = () => { try { localStorage.setItem(HINWEIS, '1') } catch (e) {} t.remove() };
-    }
   }
   // Der Kasten "jetzt" kann das Gebiet auch selbst ändern: Beschriftung mitziehen
   window.addEventListener('staucast:gebiet-intern', e => beschrifte(e.detail));
