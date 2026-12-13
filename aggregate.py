@@ -141,6 +141,70 @@ def cell(t):
     return CI[(wxclass(w), tbucket(t), dtype(t))]
 
 
+# ---------- Wetterumschwung: Phasen rund um den Wechsel von trocken zu Regen oder Schnee und zurück
+# trocken = seit mindestens 3 Stunden kein Niederschlag; r0/s0 = erste Stunde Regen/Schnee nach trockenem Wetter;
+# r1/s1 = danach, solange es anhält; r2/s2 = bis 2 Stunden nach dem Ende (Straßen noch nass oder glatt).
+# Messlücken über 30 Minuten mit Wetterwechsel (oder über 90 Minuten): Beginn und Ende sind dann unbekannt,
+# solche Zeiten zählen nicht als Wechsel. Getrennt nach Werktag und Wochenende/Feiertag.
+PH = ["trocken", "r0", "r1", "r2", "s0", "s1", "s2"]
+DG = ["werktag", "wochenende"]  # Schulferien zählen hier als Werktag, Feiertage wie Wochenende
+PCELLS = [(p_, t_, g_) for p_ in PH for t_ in TB for g_ in DG]
+PCI = {c: i for i, c in enumerate(PCELLS)}
+ONSETS = {"r": 0, "s": 0}
+P_HOURS = {p_: 0.0 for p_ in PH}  # gemessene Stunden je Phase (Abstand zur nächsten Wettermessung, höchstens 15 min)
+
+
+def _phases():
+    H = dt.timedelta(hours=1)
+    prev_t = None
+    kind = None          # "d" trocken, "r" Regen, "s" Schnee/Glätte
+    since = None         # Beginn der laufenden Phase (None = unbekannt)
+    onset = False        # laufender Niederschlag kam direkt aus trockenem Wetter
+    last_wet = None      # (Ende, Art) des letzten Niederschlags
+    for t, w in weather:
+        c = wxclass(w)
+        k = "r" if c == "nass" else "s" if c == "schnee" else "d"
+        gap = (t - prev_t).total_seconds() if prev_t is not None else None
+        # Messlücke: bis 90 min ohne Wetterwechsel überbrücken (nachts fehlen regelmäßig ~40 min),
+        # sonst sind Beginn und Ende unbekannt
+        if gap is None or gap > 5400 or (gap > 1800 and k != kind):
+            # trocken zählt ab der ersten Messung nach der Lücke (vorsichtig), Regen/Schnee ohne bekannten Beginn
+            kind, since, onset, last_wet = k, (t if k == "d" else None), False, None
+        elif k != kind:
+            if kind in ("r", "s") and k == "d":
+                last_wet = (t, kind)
+            onset = kind == "d" and k in ("r", "s") and since is not None and t - since >= 3 * H
+            if onset:
+                ONSETS[k] += 1
+            kind, since = k, t
+        prev_t = t
+        if k in ("r", "s"):
+            w["_ph"] = (k + "0") if onset and t - since < H else (k + "1") if since is not None else None
+        elif last_wet and t - last_wet[0] < 2 * H:
+            w["_ph"] = last_wet[1] + "2"
+        elif since is not None and t - since >= 3 * H:
+            w["_ph"] = "trocken"
+        else:
+            w["_ph"] = None
+    for (t, w), (t2, _) in zip(weather, weather[1:] + [(None, None)]):
+        if w.get("_ph"):
+            P_HOURS[w["_ph"]] += min(900, (t2 - t).total_seconds() if t2 else 600) / 3600
+
+
+_phases()
+
+CELL_HOURS = [0.0] * len(CELLS)
+for (t, w), (t2, _) in zip(weather, weather[1:] + [(None, None)]):
+    CELL_HOURS[CI[(wxclass(w), tbucket(t), dtype(t))]] += min(900, (t2 - t).total_seconds() if t2 else 600) / 3600
+
+
+def pcell(t):
+    w = wx_at(t)
+    if w is None or not w.get("_ph"):
+        return None
+    return PCI[(w["_ph"], tbucket(t), "wochenende" if dtype(t) == "wochenende" else "werktag")]
+
+
 # ---------- Stau
 snaps = [0] * len(CELLS)
 jamsum = [0] * len(CELLS)        # Summe der gestauten Abschnitte (für Netz-Anteil)
@@ -149,10 +213,24 @@ share_n = [0] * len(CELLS)
 seg_jam = defaultdict(lambda: [0] * len(CELLS))
 seg_heavy = defaultdict(lambda: [0] * len(CELLS))  # zäh/gestaut
 netsize = [0] * len(CELLS)
+NP = len(PCELLS)
+p_snaps = [0] * NP
+p_share = [0.0] * NP
+p_share_n = [0] * NP
+p_seg = defaultdict(lambda: [0] * NP)
 for s in jl("traffic-*.jsonl"):
-    c = cell(ts(s["t"]))
+    t_ = ts(s["t"])
+    c = cell(t_)
     if c is None:
         continue
+    pc = pcell(t_)
+    if pc is not None:
+        p_snaps[pc] += 1
+        if "c" in s and s.get("n"):
+            p_share[pc] += sum(s["c"]) / s["n"]
+            p_share_n[pc] += 1
+        for sid in s["jam"]:
+            p_seg[sid][pc] += 1
     snaps[c] += 1
     netsize[c] += s.get("n", 0)
     if "c" in s and s.get("n"):  # Anteil dicht bis gestaut, vergleichbar mit der Live-Zählung
@@ -190,34 +268,64 @@ line_d = defaultdict(lambda: [0] * len(CELLS))
 line_late = defaultdict(lambda: [0] * len(CELLS))
 line_loss = defaultdict(lambda: [0] * len(CELLS))
 line_cat = {}
+p_line_n = defaultdict(lambda: [0] * NP)
+p_line_x = defaultdict(lambda: [0] * NP)
+p_pair_s = defaultdict(lambda: [0] * NP)
+p_pair_c = defaultdict(lambda: [0] * NP)
+p_bus = [[0, 0] for _ in range(NP)]  # wird unten aus den verwendeten Abschnitten summiert
+pair_sus = defaultdict(int)  # Zeilen, die nach Wendezeit an der Endhaltestelle aussehen
+pair_mode = defaultdict(lambda: defaultdict(int))  # Häufigkeit je Verlustwert: immer derselbe große Wert = Fahrplan-/Prognosefehler
 for b in jl("bus-*.jsonl"):
-    c = cell(ts(b["t"]))
+    t_ = ts(b["t"])
+    c = cell(t_)
     if c is None:
         continue
-    for key, line, cat, loss, delay, plan in b["r"]:
+    pc = pcell(t_)
+    trips_seen = set()
+    for r_ in b["r"]:
+        key, line, cat, loss, delay, plan = r_[:6]
+        trip = r_[6] if len(r_) > 6 else None  # ab 12/2026: je Fahrt die Pünktlichkeit nur einmal pro Abfrage zählen
         key = einheitlich(key)
-        if line and -600 <= delay <= 3600:  # Verspätung an der Abfahrt; Ausreißer (Datenfehler) weg
+        first = trip is None or trip not in trips_seen
+        if trip is not None:
+            trips_seen.add(trip)
+        if first and line and -600 <= delay <= 3600:  # Verspätung an der Abfahrt; Ausreißer (Datenfehler) weg
+            if pc is not None:
+                p_line_n[line][pc] += 1
+                p_line_x[line][pc] += delay >= LATE
             line_n[line][c] += 1
             line_d[line][c] += delay
             line_late[line][c] += delay >= LATE
             line_loss[line][c] += max(-300, min(600, loss))
             line_cat[line] = cat
-        if plan <= 0 or plan > 900 or abs(loss) > 900:  # Ausreißer und Überlandabschnitte
+        # Ausreißer, Überlandabschnitte und mehr als 2 min zu frühe Abfahrten (meist Wendezeit, kein Verkehr)
+        if plan <= 0 or plan > 900 or abs(loss) > 900 or delay < -120:
             continue
         pair_sum[key][c] += loss
         pair_cnt[key][c] += 1
+        if pc is not None:
+            p_pair_s[key][pc] += loss
+            p_pair_c[key][pc] += 1
         pair_lines[key][line] += 1
-        bus_tot[c][0] += loss
-        bus_tot[c][1] += 1
+        # pünktlich losgefahren, kurzer Abschnitt, aber 5+ min später angekommen: so sieht eine Wendezeit aus
+        if loss >= 300 and abs(delay) <= 60 and plan <= 180:
+            pair_sus[key] += 1
+        if loss >= 120:
+            pair_mode[key][loss] += 1
 
 # Bahnen und Fähren: nur Pünktlichkeit je Linie (keine Abschnitte); Geisterfahrten (über 60 min) weg
 for b in jl("rail-*.jsonl"):
-    c = cell(ts(b["t"]))
+    t_ = ts(b["t"])
+    c = cell(t_)
     if c is None:
         continue
+    pc = pcell(t_)
     for line, cat, delay in b["r"]:
         line = line.split(" (")[0]  # Zugnummer weg: "RE7 (11262)" -> "RE7"
         if line and -600 <= delay <= 3600:
+            if pc is not None:
+                p_line_n[line][pc] += 1
+                p_line_x[line][pc] += delay >= LATE
             line_n[line][c] += 1
             line_d[line][c] += delay
             line_late[line][c] += delay >= LATE
@@ -293,12 +401,24 @@ if geaendert:
         json.dump(pairs, f, ensure_ascii=False, separators=(",", ":"))
     print("Straßenweg für", geaendert, "gerade Bus-Abschnitte gesucht")
 bus_out = []
+_pair_key = []  # Schlüssel je Eintrag in bus_out, für die Umschwung-Auswertung
 for key, cnt in pair_cnt.items():
-    if key not in pairs or sum(cnt) < 1:
+    n_ = sum(cnt)
+    if key not in pairs or n_ < 1 or pair_sus[key] > 0.3 * n_:
+        continue
+    # echter Stau streut; fast immer exakt derselbe Verlust (z. B. stets +4 min) ist ein fester Versatz in den Daten
+    if n_ >= 10 and pair_mode[key] and max(pair_mode[key].values()) >= 0.6 * n_:
         continue
     pr = pairs[key]
     top = sorted(pair_lines[key].items(), key=lambda x: -x[1])[:4]
     bus_out.append({"a": pr["a"], "b": pr["b"], "g": pr["g"], "l": [l for l, _ in top], "s": pair_sum[key], "c": cnt})
+    _pair_key.append(key)
+    for i_ in range(len(CELLS)):
+        bus_tot[i_][0] += pair_sum[key][i_]
+        bus_tot[i_][1] += cnt[i_]
+    for i_ in range(NP):
+        p_bus[i_][0] += p_pair_s[key][i_]
+        p_bus[i_][1] += p_pair_c[key][i_]
 
 # ---------- Parkhäuser: Auslastung in % je Parkhaus und Zelle
 park_s = defaultdict(lambda: [0.0] * len(CELLS))
@@ -328,12 +448,19 @@ park_out = [{"id": pid, "name": parks[pid]["name"], "ll": parks[pid]["ll"], "tot
 def bikes():
     cache = os.path.join(DATA, "bikes_cache.json")
     today = dt.date.today()
+    old = None
     if os.path.exists(cache):
         with open(cache, encoding="utf-8") as f:
-            c = json.load(f)
-        if c.get("built") == str(today):
-            return c
-    raw = get("https://www.daten-hamburg.de/transport_verkehr/dauerzaehlstellen_rad/export_radverkehr_100031011.csv").decode("utf-8-sig", "replace")
+            old = json.load(f)
+        if old.get("built") == str(today) and old.get("v") == 2:
+            return old
+    try:
+        raw = get("https://www.daten-hamburg.de/transport_verkehr/dauerzaehlstellen_rad/export_radverkehr_100031011.csv").decode("utf-8-sig", "replace")
+    except Exception as e:
+        if old and old.get("v") == 2:  # Quelle gerade nicht erreichbar: letzter Stand statt gar keiner Rad-Ansicht
+            print("Rad-Zählstelle nicht erreichbar, nehme Stand vom", old.get("built"))
+            return old
+        raise
     counts = {}
     start = today - dt.timedelta(days=730)
     for row in csv.reader(io.StringIO(raw), delimiter=";"):
@@ -354,11 +481,13 @@ def bikes():
         try:
             d = json.loads(get(f"https://api.brightsky.dev/weather?lat=53.55&lon=9.99&date={m}&last_date={nxt}&tz=Europe/Berlin"))
             for w in d.get("weather", []):
-                wx[w["timestamp"][:13]] = [w.get("precipitation") or 0, w.get("temperature"), w.get("condition")]
+                # Stundenwerte gelten für die Stunde davor (Wert um 10 Uhr = Regen von 9 bis 10 Uhr)
+                k_ = (dt.datetime.fromisoformat(w["timestamp"]) - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H")
+                wx[k_] = [w.get("precipitation") or 0, w.get("temperature"), w.get("condition")]
         except Exception as e:
             print("Wetter-Historie", m, "fehlt:", e)
         m = nxt
-    c = {"built": str(today), "counts": counts, "wx": wx}
+    c = {"built": str(today), "v": 2, "counts": counts, "wx": wx}
     with open(cache, "w", encoding="utf-8") as f:
         json.dump(c, f)
     return c
@@ -505,6 +634,8 @@ out = {
     "roadworks": roadworks,
     "parking": park_out, "parktot": [[round(a, 1), n] for a, n in park_tot], "ferien_years": FERIEN_YEARS, "holidays": sorted(HOL), "school": sorted(SCHOOL),
     "wxcount": {k: sum(1 for _, w in weather if wxclass(w) == k) for k in WX},
+    "cellhours": [round(h, 2) for h in CELL_HOURS],
+    "wxhours": {k: round(sum(h for c_, h in zip(CELLS, CELL_HOURS) if c_[0] == k), 1) for k in WX},
 }
 # erst in eine Zwischendatei, dann austauschen: die Seite liest nie eine halb geschriebene Datei
 _p = os.path.join(DATA, "heatmap.json")
@@ -522,3 +653,21 @@ with open(_p + ".tmp", "w", encoding="utf-8") as f:
 os.replace(_p + ".tmp", _p)
 print(f"heatmap.json: {sum(snaps)} Stau-Abfragen, {len(traffic_out)} Stau-Abschnitte, {len(bus_out)} Bus-Abschnitte, "
       f"{sum(n for _, n in bus_tot)} Bus-Messungen, {len(park_out)} Parkhäuser, Wetter: {out['wxcount']}, Rad: {'ja' if bike else 'nein'}")
+
+# ---------- Wetterumschwung: eigene Datei, die Heatmap lädt sie erst, wenn jemand die Ansicht öffnet.
+# Abschnitte und Straßen verweisen per Nummer auf die Einträge in heatmap.json (pairs bzw. traffic).
+_t = lambda a: trim([round(x, 1) if isinstance(x, float) else x for x in a])
+umschwung = {
+    "built": out["built"], "phases": PH, "tb": TB, "dg": DG, "onsets": ONSETS, "hours": {k: round(v, 1) for k, v in P_HOURS.items()},
+    "snaps": p_snaps, "jamshare": [round(a / n, 4) if n else None for a, n in zip(p_share, p_share_n)],
+    "bus": p_bus,
+    "lines": [{"l": l, "k": line_cat.get(l), "n": _t(p_line_n[l]), "x": _t(p_line_x[l])} for l in p_line_n if sum(p_line_n[l]) >= 20],
+    "pairs": {i: [_t(p_pair_s[k]), _t(p_pair_c[k])] for i, k in enumerate(_pair_key) if sum(p_pair_c[k]) >= 10},
+    "traffic": {i: _t(p_seg.get(x["id"], [])) for i, x in enumerate(traffic_out) if sum(p_seg.get(x["id"], [])) >= 3},
+}
+_p = os.path.join(DATA, "umschwung.json")
+with open(_p + ".tmp", "w", encoding="utf-8") as f:
+    json.dump(umschwung, f, ensure_ascii=False, separators=(",", ":"))
+os.replace(_p + ".tmp", _p)
+print(f"umschwung.json: {ONSETS['r']} Regenbeginne, {ONSETS['s']} Schneebeginne, Messungen je Phase:",
+      {ph: sum(p_snaps[PCI[(ph, t_, g_)]] for t_ in TB for g_ in DG) for ph in PH})

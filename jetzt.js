@@ -25,8 +25,11 @@ window.HHJetzt = function (el, o) {
     if (wet) return 'nass';
     return temp != null && temp >= 28 ? 'hitze' : 'trocken';
   }
-  const tband = t => { const h = t.getHours(); return h >= 6 && h < 9 ? 'frueh' : h >= 9 && h < 15 ? 'tag' : h >= 15 && h < 19 ? 'abend' : 'nacht' };
-  const dtype = t => { const s = day(t); if (t.getDay() % 6 === 0 || H?.holidays?.includes(s)) return 'wochenende'; return H?.school?.includes(s) ? 'ferien' : 'werktag' };
+  // Tageszeit und Tag immer nach deutscher Zeit, auch wenn der Browser in einer anderen Zeitzone läuft
+  const BZ = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' });
+  const berlin = t => { const p = {}; for (const x of BZ.formatToParts(t)) p[x.type] = x.value; return { h: +p.hour, ymd: `${p.year}-${p.month}-${p.day}`, we: p.weekday === 'Sat' || p.weekday === 'Sun' } };
+  const tband = t => { const h = berlin(t).h; return h >= 6 && h < 9 ? 'frueh' : h >= 9 && h < 15 ? 'tag' : h >= 15 && h < 19 ? 'abend' : 'nacht' };
+  const dtype = t => { const b = berlin(t), s = b.ymd; if (b.we || H?.holidays?.includes(s)) return 'wochenende'; return H?.school?.includes(s) ? 'ferien' : 'werktag' };
   let H = null;
   // kleiner Auszug (jetzt.json); falls es den noch nicht gibt, die ganze Auswertung
   const hP = fetch('data/jetzt.json').then(r => r.ok ? r.json() : fetch('data/heatmap.json').then(r => r.ok ? r.json() : null)).then(d => H = d).catch(() => null);
@@ -272,9 +275,9 @@ window.HHJetzt = function (el, o) {
     else if (rd.err) h += row('rd', '🚗', 'Straße', 'nicht erreichbar', 'none');
     else {
       const us = rd.stadt ? null : usualShare(c), ratio = us ? rd.share / us : null;
-      const value = `${pc(rd.share)} Stau` + (ratio == null ? '' : ratio > 1.15 ? ' ↑' : ratio < .87 ? ' ↓' : '');
+      const value = `${pc(rd.share)} dicht` + (ratio == null ? '' : ratio > 1.15 ? ' ↑' : ratio < .87 ? ' ↓' : '');
       const tone = ratio == null ? 'mid' : ratio > 1.15 ? 'bad' : ratio < .87 ? 'ok' : 'mid';
-      let d = (rd.stadt ? `${rd.n} gemessene Abschnitte der Hauptstraßen in ${esc(rd.stadt)}, davon ${pc1(rd.heavy)} zäh oder gestaut. <span style="opacity:.7">Quelle: ${esc(rd.quelle)}</span>` : `Anteil der Straßen mit dichtem Verkehr oder Stau, davon ${pc1(rd.heavy)} zäh oder gestaut.`) + (us ? ` Sonst um diese Zeit ${pc(us)}${ratio > 1.15 ? ', also mehr' : ratio < .87 ? ', also weniger' : ''}.` : '');
+      let d = (rd.stadt ? `${rd.n} gemessene Abschnitte der Hauptstraßen in ${esc(rd.stadt)}, davon ${pc1(rd.heavy)} zäh oder gestaut. <span style="opacity:.7">Quelle: ${esc(rd.quelle)}</span>` : `${pc(rd.share)} der gemessenen Straßenabschnitte mit dichtem Verkehr oder Stau. Richtig zäh oder gestaut sind davon ${pc1(rd.heavy)}.`) + (us ? ` Sonst um diese Zeit ${pc(us)}${ratio > 1.15 ? ', also mehr' : ratio < .87 ? ', also weniger' : ''}.` : '');
       h += row('rd', '🚗', 'Straße', value, tone, d, 'traffic');
     }
     // Autobahn: Staus und Sperrungen in der Nähe (Autobahn GmbH, über den eigenen Server)

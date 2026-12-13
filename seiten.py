@@ -7,6 +7,7 @@ Fest in der Seite (für Google lesbar): was beim Bauen bekannt war (Staus, häuf
 Pünktlichkeit, Wetter). Live im Browser (seiten.js): aktuelle Staus und Wetter, ohne dass die Seite neu gebaut wird.
 """
 import datetime as dt, html, json, os, re, sys, urllib.request
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://staucast.de"
@@ -32,13 +33,29 @@ def datum(s):
     return f"{d.day}. {MONATE[d.month - 1]} {d.year}"
 
 
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seiten-cache")
+
+
 def hole(name):
+    """Daten vom eigenen Server. Klappt der Abruf nicht, gilt der letzte gespeicherte Stand (data/seiten-cache/),
+    damit die Autobahn- und Baustellenseiten nicht verschwinden, wenn der Server kurz nicht erreichbar ist."""
+    p = os.path.join(CACHE, name)
     try:
         req = urllib.request.Request(DATEN + name, headers={"User-Agent": "staucast-seiten/1.0"})
-        return json.load(urllib.request.urlopen(req, timeout=30))
+        d = json.load(urllib.request.urlopen(req, timeout=30))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(p + ".tmp", p)
+        return d
     except Exception as x:
-        print("nicht geladen:", name, x)
-        return None
+        try:
+            with open(p, encoding="utf-8") as f:
+                print("nicht geladen, nehme gespeicherten Stand:", name, x)
+                return json.load(f)
+        except Exception:
+            print("nicht geladen:", name, x)
+            return None
 
 
 def staedte():
@@ -92,7 +109,7 @@ def fuss(gruppe, links, cfg=None):
             '<p class="staedte"><a href="/autobahn/">Alle Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · '
             '<a href="/linie/">Hamburger Linien</a> · <a href="/wetter/">Verspätungen bei Schnee</a> · <a href="/unfaelle/">Unfälle bei Glätte</a> · <a href="/stadt/">Städte</a></p>'
             '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
-            f'<a href="/datenschutz.html">Datenschutz</a></p></footer>\n</main>\n{cfg}<script src="/zaehler.js" defer></script>\n</body>\n</html>\n')
+            f'<a href="/datenschutz.html">Datenschutz</a></p></footer>\n</main>\n{cfg}<script src="/menue.js" defer></script><script src="/zaehler.js" defer></script>\n</body>\n</html>\n')
 
 
 def wetterzeile(wetter, orte):
@@ -311,15 +328,18 @@ def linien(out, hm, wetter):
     for l, n, late, d in reihen:
         art = ART.get(l["k"], "Linie")
         nm = l["l"] if l["k"] in "US" or l["l"].startswith(("X", "M")) else f"{art} {l['l']}"
+        # der MetroBus 5 / der Bus 25 / der X22, aber die U3 / die S1 / die Fähre 62
+        er = l["k"] in "MXBN" or l["l"].startswith("X")
+        dn, dg, pr = ("der", "des", "er") if er else ("die", "der", "sie")
         url = f"{SITE}/linie/{sl(l)}/"
         titel = f"{nm} Hamburg: Verspätung heute und Pünktlichkeit"
-        desc = (f"Ist die {nm} in Hamburg pünktlich? {zahl(late)} % der Abfahrten sind mindestens 3 Minuten zu spät, "
-                f"bei Regen und trockenem Wetter im Vergleich, nach Tageszeit, dazu Live-Karte und Wetter.")
+        desc = (f"Ist {dn} {nm} in Hamburg pünktlich? {zahl(late)} % der Abfahrten sind 3 Minuten oder mehr zu spät. "
+                f"Vergleich bei Regen und Trockenheit und nach Tageszeit.")
         h = kopf(titel, desc, url, {"@context": "https://schema.org", "@type": "WebPage", "name": titel, "url": url, "description": desc, "inLanguage": "de"})
-        h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{e(nm)} in Hamburg: Wie pünktlich ist sie?</h1>\n'
+        h += f'<h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">{e(nm)} in Hamburg: Wie pünktlich ist {pr}?</h1>\n'
         h += f'<p class="sub">{e(art)} · {zahl(n)} Abfahrten gemessen, {e(zr)}</p>\n'
-        h += (f'<p class="lead"><b>{zahl(late)} %</b> der Abfahrten der {e(nm)} waren mindestens 3 Minuten zu spät, im Schnitt '
-              f'{"+" if d >= 0 else "−"}{zahl(abs(d), 1)} Minuten. Unter {len(alle)} gemessenen Linien in Hamburg ist sie die {rang[id(l)]}.-pünktlichste.</p>\n')
+        h += (f'<p class="lead"><b>{zahl(late)} %</b> der Abfahrten {dg} {e(nm)} waren mindestens 3 Minuten zu spät, im Schnitt '
+              f'{"+" if d >= 0 else "−"}{zahl(abs(d), 1)} Minuten. Unter {len(alle)} gemessenen Linien in Hamburg liegt {pr} bei der Pünktlichkeit auf Platz {rang[id(l)]}.</p>\n')
         # Wetter
         reihe = []
         for w in WXN:
@@ -335,9 +355,9 @@ def linien(out, hm, wetter):
             na = next((x for x in reihe if x[0] == "nass"), None)
             if tr and na:
                 diff = na[2] - tr[2]
-                satz = (f'<p>Bei Regen ist die {e(nm)} {"unpünktlicher" if diff > 1 else "pünktlicher" if diff < -1 else "etwa genauso pünktlich"}: '
+                satz = (f'<p>Bei Regen ist {dn} {e(nm)} {"unpünktlicher" if diff > 1 else "pünktlicher" if diff < -1 else "etwa genauso pünktlich"}: '
                         f'{zahl(na[2])} % zu spät gegen {zahl(tr[2])} % bei trockenem Wetter.</p>')
-            h += (f'<section id="wetter"><h2>Pünktlichkeit der {e(nm)} nach Wetter</h2>{satz}<table><thead><tr><th></th><th class="n">zu spät</th>'
+            h += (f'<section id="wetter"><h2>Pünktlichkeit {dg} {e(nm)} nach Wetter</h2>{satz}<table><thead><tr><th></th><th class="n">zu spät</th>'
                   f'<th class="n">im Schnitt</th><th class="n">Abfahrten</th></tr></thead><tbody>{rows}</tbody></table>'
                   f'{f"<h3>Wetter in Hamburg jetzt</h3>{hhw}" if hhw else ""}</section>\n')
         rz = []
@@ -590,6 +610,12 @@ def schreibe(out, rel, text):
 
 
 def main():
+    if sys.argv[1:] == ["--cache"]:  # nur Serverdaten holen und speichern (GitHub Action, vor "Datenstand sichern")
+        for s_ in staedte():
+            hole(f"autobahn-stadt/{s_[1]}.json")
+        for n in ("autobahn.json", "rangliste.json", "stadtbaustellen.json"):
+            hole(n)
+        return
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     st = staedte()
     ab_jetzt = hole("autobahn.json")
@@ -615,7 +641,11 @@ def main():
         t = open(sm, encoding="utf-8").read()
         neu = "".join(f"  <url><loc>{SITE}{p}</loc><changefreq>hourly</changefreq><priority>{'0.6' if p.count('/') <= 2 else '0.7'}</priority></url>\n"
                       for p in pfade if f"<loc>{SITE}{p}</loc>" not in t)
-        open(sm, "w", encoding="utf-8", newline="\n").write(t.replace("</urlset>", neu + "</urlset>"))
+        t = t.replace("</urlset>", neu + "</urlset>")
+        # Änderungsdatum für alle Seiten: die Zahlen darauf werden täglich neu berechnet
+        heute = dt.datetime.now(dt.timezone.utc).astimezone(ZoneInfo("Europe/Berlin")).date().isoformat()
+        t = re.sub(r"</loc>(?!<lastmod>)", f"</loc><lastmod>{heute}</lastmod>", t)
+        open(sm, "w", encoding="utf-8", newline="\n").write(t)
     print(len(pfade), "Themenseiten:", sum(p.startswith("/autobahn/") for p in pfade), "Autobahn,",
           sum(p.startswith("/baustellen/") for p in pfade), "Baustellen,", sum(p.startswith("/linie/") for p in pfade), "Linien,", sum(p.startswith("/unfaelle/") for p in pfade), "Unfälle,", sum(p.startswith("/wetter/") for p in pfade), "Wetter")
 

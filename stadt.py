@@ -207,7 +207,7 @@ def seite(stadt, info, d, alle):
 <script>window.STADT={cfg}</script>
 <script src="/stadt.js" defer></script>
 <script src="/stadtwahl.js" defer></script>
-<script src="/zaehler.js" defer></script>
+<script src="/menue.js" defer></script><script src="/zaehler.js" defer></script>
 </body>
 </html>
 """
@@ -234,12 +234,14 @@ def main():
 <title>Zugverspätungen und Wetter in deutschen Städten | Staucast</title>
 <meta name="description" content="Abfahrten mit Verspätungen in Echtzeit, Wetter und Pünktlichkeit bei Regen, Schnee und Sturm für {len(alle)} Städte in Deutschland.">
 <link rel="canonical" href="{SITE}/stadt/"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Staucast"><meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Zugverspätungen und Wetter in deutschen Städten"><meta property="og:url" content="{SITE}/stadt/"><meta property="og:image" content="{SITE}/og.png"><meta name="twitter:card" content="summary_large_image">
 <script src="/modus.js"></script><link rel="stylesheet" href="/vendor/fonts/archivo.css"><link rel="stylesheet" href="/legal.css"><link rel="stylesheet" href="/stadt.css"></head>
 <body><main><nav class="pnav" aria-label="Seiten"><a href="/">Start</a><a href="/karte.html">Live-Karte</a><a href="/heatmap.html">Heatmap</a><a href="/bahn.html">Züge</a><a href="/rangliste.html">Rangliste</a><a href="/route.html">Route</a></nav>
 <h1><img class="logo" src="/icon.svg" alt="" width="28" height="28">Zugverspätungen und Wetter in deutschen Städten</h1><p class="lead">Abfahrten am Hauptbahnhof in Echtzeit, Wetter und wie pünktlich die Züge bei Regen, Schnee und Sturm sind.</p>
 <ul class="spalten">{liste}</ul>
 <p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a></p></main>
-<script src="/zaehler.js" defer></script></body></html>
+<script src="/menue.js" defer></script><script src="/zaehler.js" defer></script></body></html>
 """)
     # Sitemap ergänzen (nur in der fertigen Webseite, nicht im Arbeitsordner)
     sm = os.path.join(out, "sitemap.xml")
