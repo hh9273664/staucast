@@ -149,6 +149,7 @@ PH = ["trocken", "r0", "r1", "r2", "s0", "s1", "s2"]
 PCELLS = [(p_, t_) for p_ in PH for t_ in TB]
 PCI = {c: i for i, c in enumerate(PCELLS)}
 ONSETS = {"r": 0, "s": 0}
+P_HOURS = {p_: 0.0 for p_ in PH}  # gemessene Stunden je Phase (Abstand zur nächsten Wettermessung, höchstens 15 min)
 
 
 def _phases():
@@ -179,6 +180,9 @@ def _phases():
             w["_ph"] = "trocken"
         else:
             w["_ph"] = None
+    for (t, w), (t2, _) in zip(weather, weather[1:] + [(None, None)]):
+        if w.get("_ph"):
+            P_HOURS[w["_ph"]] += min(900, (t2 - t).total_seconds() if t2 else 600) / 3600
 
 
 _phases()
@@ -613,12 +617,12 @@ print(f"heatmap.json: {sum(snaps)} Stau-Abfragen, {len(traffic_out)} Stau-Abschn
 # Abschnitte und Straßen verweisen per Nummer auf die Einträge in heatmap.json (pairs bzw. traffic).
 _t = lambda a: trim([round(x, 1) if isinstance(x, float) else x for x in a])
 umschwung = {
-    "built": out["built"], "phases": PH, "tb": TB, "onsets": ONSETS,
+    "built": out["built"], "phases": PH, "tb": TB, "onsets": ONSETS, "hours": {k: round(v, 1) for k, v in P_HOURS.items()},
     "snaps": p_snaps, "jamshare": [round(a / n, 4) if n else None for a, n in zip(p_share, p_share_n)],
     "bus": p_bus,
     "lines": [{"l": l, "k": line_cat.get(l), "n": _t(p_line_n[l]), "x": _t(p_line_x[l])} for l in p_line_n if sum(p_line_n[l]) >= 20],
-    "pairs": {i: [_t(p_pair_s[k]), _t(p_pair_c[k])] for i, k in enumerate(_pair_key) if sum(p_pair_c[k]) >= 3},
-    "traffic": {i: _t(p_seg.get(x["id"], [])) for i, x in enumerate(traffic_out) if sum(p_seg.get(x["id"], []))},
+    "pairs": {i: [_t(p_pair_s[k]), _t(p_pair_c[k])] for i, k in enumerate(_pair_key) if sum(p_pair_c[k]) >= 10},
+    "traffic": {i: _t(p_seg.get(x["id"], [])) for i, x in enumerate(traffic_out) if sum(p_seg.get(x["id"], [])) >= 3},
 }
 _p = os.path.join(DATA, "umschwung.json")
 with open(_p + ".tmp", "w", encoding="utf-8") as f:

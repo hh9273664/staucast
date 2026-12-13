@@ -123,7 +123,7 @@ jobs:
       - name: Datenstand sichern
         run: |
           cd data
-          printf 'heatmap.json\njetzt.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
+          printf 'heatmap.json\njetzt.json\numschwung.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
           git checkout -q --orphan "stand-${{ github.run_id }}"
           git add -A
           git commit -q -m "Datenstand $(date -u +%Y-%m-%dT%H:%MZ)"
@@ -140,6 +140,7 @@ jobs:
           [ -f data/unfaelle.json ] && cp data/unfaelle.json _site/data/ || true
           [ -d data/unfall-staedte ] && cp -r data/unfall-staedte _site/data/ || true
           [ -f data/jetzt.json ] && cp data/jetzt.json _site/data/ || true
+          [ -f data/umschwung.json ] && cp data/umschwung.json _site/data/ || true
           [ -f data/bahn.json ] && cp data/bahn.json _site/data/ || true
           # Stadtseiten (/stadt/<name>/) aus der Bahn-Auswertung, dazu Einträge in der Sitemap
           [ -f data/bahn.json ] && python stadt.py _site || echo "Stadtseiten übersprungen"

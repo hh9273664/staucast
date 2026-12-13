@@ -601,9 +601,9 @@ function drawWechsel(){
  $('wTopLab').textContent=`Hier wird es in der 1. Stunde ${k==='r'?'Regen':'Schnee'} zuerst eng (gegenüber trocken)`;
  $('wTop').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.t)}${t.n?`<br><span class="ln">${esc(t.n)}</span>`:''}</span><span class="v">+${st.wl==='stau'?fmt(t.v*100)+' Pkt':dur(t.v)}</span></li>`).join('')||'<li>Noch zu wenige Messungen für diese Auswahl.</li>';
  $('wTop').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.fitBounds(L.latLngBounds(top[+li.dataset.i].g),{maxZoom:16,padding:[40,40]})};
- const h=pi=>cells(pi).reduce((a,i)=>a+g(UW.snaps,i),0)*5/60;
- $('wNote').innerHTML=`Grundlage: ${on} Mal ${k==='r'?'Regenbeginn':'Schnee- oder Glättebeginn'} nach mindestens 3 trockenen Stunden; gemessen ${fmt(h(0))} h trocken, ${fmt(h(1),1)} h in der 1. Stunde, ${fmt(h(2),1)} h danach, ${fmt(h(3),1)} h nach dem Ende. `+
-  (on<5?'Das ist noch wenig, die Werte schwanken stark. ':'')+`¹ die erste Stunde ab Beginn. ² bis 2 Stunden nach dem Ende, Straßen oft noch nass. „Trocken“ heißt hier: seit mindestens 3 Stunden kein Niederschlag. `+
+ const h=pi=>UW.hours?UW.hours[UW.phases[P[pi]]]:cells(pi).reduce((a,i)=>a+g(UW.snaps,i),0)*10/60;
+ $('wNote').innerHTML=`Grundlage: ${on} Mal ${k==='r'?'Regenbeginn':'Schnee- oder Glättebeginn'} nach mindestens 3 trockenen Stunden; gemessen ${fmt(h(0))} h trocken, ${fmt(h(1),1)} h in der 1. Stunde, ${fmt(h(2),1)} h danach, ${fmt(h(3),1)} h nach dem Ende${st.wtb==='alle'?'':' (alle Tageszeiten)'}. `+
+  (on<10?'Das ist noch wenig, die Werte schwanken stark und werden mit jedem Schauer genauer. ':'')+`¹ die erste Stunde ab Beginn. ² bis 2 Stunden nach dem Ende, Straßen oft noch nass. „Trocken“ heißt hier: seit mindestens 3 Stunden kein Niederschlag. `+
   (st.wtb==='alle'?'Die Zahlen in der Tabelle sind nach Tageszeit ausgeglichen, damit ein Schauer im Berufsverkehr nicht gegen ruhige Nachtstunden steht. ':'')+'Wetter: DWD-Station Hamburg über Bright Sky.';
 }
 
