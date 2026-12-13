@@ -579,7 +579,7 @@ function drawWechsel(){
  const cmpTxt=(a,b,u,d=0)=>a==null||b==null?'–':`<b>${fmt(a,d)}${u}</b> (trocken ${fmt(b,d)}${u})`;
  $('wFind').innerHTML=on<1?`Bisher hat Staucast noch keinen Wechsel von trockenem Wetter zu ${nm} gemessen. Sobald es so weit ist, füllt sich diese Ansicht von selbst.`
   :pc===0?`Bei trockenem Wetter sind ${pv[0]==null?'–':`<b>${fmt(pv[0])} %</b>`} der Abfahrten pünktlich. Drück <b>▶</b> und sieh zu, was passiert, wenn ${k==='r'?'der Regen einsetzt':'es schneit oder glatt wird'}.`
-  :`<b>${L4[pc][1]}:</b> ${cmpTxt(pv[pc],pv[0],' %')} pünktlich, Busse verlieren ${cmpTxt(lv[pc],lv[0],' s')} je Abschnitt, ${cmpTxt(jv[pc],jv[0],' %',1)} der Straßen dicht.`;
+  :(on<10?`<span style="color:var(--mute)">Vorläufig, erst ${on} ${on===1?'Wechsel':'Wechsel'} gemessen:</span> `:'')+`<b>${L4[pc][1]}:</b> ${cmpTxt(pv[pc],pv[0],' %')} pünktlich, Busse verlieren ${cmpTxt(lv[pc],lv[0],' s')} je Abschnitt, ${cmpTxt(jv[pc],jv[0],' %',1)} der Straßen dicht.`;
  // Karte: absolute Werte der gewählten Phase, gleiche Skala in allen Phasen, damit man den Wechsel sieht
  const cx=cells(pc),c0=cells(0),c1=cells(1);let top=[];
  if(st.wl==='stau'){
