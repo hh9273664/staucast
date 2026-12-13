@@ -13,7 +13,7 @@ Schreibt nach ./data/:
   parking-YYYY-MM-DD.jsonl   Parkhaus-Belegung (nur frische Meldungen, höchstens 20 min alt)
   parking.json               Stammdaten der Parkhäuser (Name, Ort, Plätze)
 """
-import json, os, re, sys, time, urllib.request, urllib.parse, datetime as dt
+import json, os, re, sys, time, zlib, urllib.request, urllib.parse, datetime as dt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -185,7 +185,10 @@ def collect_bus(now):
             new_pairs = True
         t = (x.get("trips") or [{}])[0]
         line = t.get("routeShortName", "")
-        rows.append([key, line, bus_cat(line), round(run - plan), round(delay), round(plan)])
+        # 7. Feld: Kurzkennung der Fahrt, damit ein Bus mit mehreren Abschnitten in einer Abfrage
+        # bei der Pünktlichkeit nur einmal zählt
+        tid = t.get("tripId")
+        rows.append([key, line, bus_cat(line), round(run - plan), round(delay), round(plan)] + ([zlib.crc32(str(tid).encode())] if tid else []))
     if new_pairs:
         save_json("pairs.json", pairs)
     append(f"bus-{now:%Y-%m-%d}.jsonl", {"t": iso(now), "w": BUS_WINDOW, "r": rows})

@@ -12,7 +12,7 @@ Quellen (alle auch kommerziell nutzbar, Namensnennung):
 
 Je Halt zählt eine Ankunft oder Abfahrt einmal. Verspätet heißt wie bei der DB: ab 6 Minuten.
 Jeder Bahnhof bekommt das Wetter des nächstgelegenen von rund 40 Orten, Stunde für Stunde.
-Schreibt nach ./data/bahn/ (monat-JJJJ-MM.json.gz, wetter-JJJJ-MM.json, bahnhoefe.json) und ./data/bahn.json.
+Schreibt nach ./data/bahn/ (monat-JJJJ-MM.json.gz, wetter2-JJJJ-MM.json, bahnhoefe.json) und ./data/bahn.json.
 """
 import gzip, json, math, os, sys, tempfile, time, urllib.parse, urllib.request, datetime as dt
 from collections import defaultdict
@@ -124,7 +124,7 @@ def wxchar(w):
 
 def wetter(ym):
     """Je Ort eine Zeichenkette: ein Buchstabe je Stunde des Monats (Ortszeit), ab dem 1. um 0 Uhr."""
-    name = f"wetter-{ym}.json"
+    name = f"wetter2-{ym}.json"  # 2: Stundenwerte richtig zugeordnet (vorher eine Stunde zu spät)
     have = jload(name)
     if have:
         return have
@@ -140,7 +140,8 @@ def wetter(ym):
         start = dt.datetime(y, m, 1)
         for w in d.get("weather", []):
             t = dt.datetime.fromisoformat(w["timestamp"]).replace(tzinfo=None)
-            i = int((t - start).total_seconds() // 3600)
+            # Bright Sky: Niederschlag und Böen eines Stundenwerts gelten für die Stunde davor
+            i = int((t - start).total_seconds() // 3600) - 1
             if 0 <= i < hours and s[i] == "-":
                 s[i] = wxchar(w)
         out[n] = "".join(s)

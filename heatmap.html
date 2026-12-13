@@ -277,6 +277,12 @@ function div(t){t=Math.max(-1,Math.min(1,t));return t<0?mix('#9aa3ad','#2f7fd8',
 // Zellen-Auswahl
 function idx(wx){return D.cells.map((c,i)=>[c,i]).filter(([c])=>(wx==='alle'||c[0]===wx)&&(st.tb==='alle'||c[1]===st.tb)&&(st.dt==='alle'||c[2]===st.dt)).map(([,i])=>i)}
 const sum=(arr,ix)=>ix.reduce((s,i)=>s+(arr[i]||0),0);
+// Fairer Wettervergleich: je gleiche Tageszeit und gleichen Tagtyp, gewichtet nach der Verteilung der Messungen
+// beim Vergleichswetter. Sonst stünde ein verregneter Werktagsabend gegen trockene Sonntagnächte.
+function strata(Iw){const out=[];for(const iw of Iw){const c=D.cells[iw],id=D.cells.findIndex(d=>d[0]==='trocken'&&d[1]===c[1]&&d[2]===c[2]);if(id>=0&&D.snaps[iw]&&D.snaps[id])out.push([iw,id,D.snaps[iw]])}return out}
+// f(i) liefert [Summe, Anzahl] einer Zelle; Ergebnis: Mittel beim Vergleichswetter (w) und trocken (d)
+function cmpStd(S,f,min){let a=0,b=0,w=0,nw=0,nd=0;for(const[iw,id,g]of S){const[sw,cw]=f(iw),[sd,cd]=f(id);if(!cw||!cd)continue;a+=g*sw/cw;b+=g*sd/cd;w+=g;nw+=cw;nd+=cd}return w&&nw>=min&&nd>=min?{w:a/w,d:b/w,nw,nd}:null}
+const CMP_NOTE=' Vergleiche mit trockenem Wetter rechnen je gleiche Tageszeit und gleichen Tagtyp.';
 
 function draw(){
  layer.clearLayers();
@@ -289,23 +295,23 @@ $('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
  if(v==='kfz'){drawKfz();return}
  if(v==='rad'){drawRad();return}
  if(v==='unf'){drawUnf();return}
- CMP=st.wx==='schnee'||st.wx==='hitze'?st.wx:'nass';const diff=isDiff(),I=idx(diff?'alle':st.wx),Iw=idx(CMP),Id=idx('trocken');
- if(v==='park'){drawPark(diff,I,Iw,Id);return}
- if(v==='punct'){drawPunct(diff,I,Iw,Id);return}
+ CMP=st.wx==='schnee'||st.wx==='hitze'?st.wx:'nass';const diff=isDiff(),I=idx(diff?'alle':st.wx),Iw=idx(CMP),Id=idx('trocken'),SX=strata(Iw);
+ if(v==='park'){drawPark(diff,I,Iw,Id,SX);return}
+ if(v==='punct'){drawPunct(diff,I,Iw,Id,SX);return}
  $('topLab').textContent='Größter Zeitverlust (Halt zu Halt)';
  const snaps=sum(D.snaps,I),snW=sum(D.snaps,Iw),snD=sum(D.snaps,Id);
  const busN=I.reduce((s,i)=>s+D.bus[i][1],0);
- const minN=busN>20000?3:1;
+ const minN=busN>20000?20:5;  // einzelne Fahrten sagen wenig, erst ab mehreren Messungen je Abschnitt
  let top=[];
  if(st.view==='stau'){
   $('topLab').hidden=true;$('top').innerHTML='';let best=null;
   for(const s of D.traffic){
-   let v;
-   if(diff){if(!snW||!snD)continue;v=sum(s.j,Iw)/snW-sum(s.j,Id)/snD;if(Math.abs(v)<.02)continue}
+   let v,r;
+   if(diff){r=cmpStd(SX,i=>[s.j[i]||0,D.snaps[i]],6);if(!r)continue;v=r.w-r.d;if(Math.abs(v)<.02)continue}
    else{if(!snaps)continue;v=sum(s.j,I)/snaps;if(v<.02)continue}
    if(!best||v>best.v)best={v,s};
    const col=diff?div(v/.4):heat(v/.6),w=diff?2+Math.abs(v)*8:1.5+v*5;
-   for(const g of s.g)L.polyline(g,{renderer:rend,color:col,weight:w,opacity:.9}).bindPopup(()=>`<b>${esc(s.k||'Straße')}</b><br>`+(diff?`Stau-Anteil ${WXN[CMP]} ${fmt(sum(s.j,Iw)/snW*100)} % · trocken ${fmt(sum(s.j,Id)/snD*100)} %`:`${fmt(v*100)} % der Zeit dicht oder gestaut<br>davon zäh/gestaut ${fmt(sum(s.h,I)/snaps*100)} %`)).addTo(layer);
+   for(const g of s.g)L.polyline(g,{renderer:rend,color:col,weight:w,opacity:.9}).bindPopup(()=>`<b>${esc(s.k||'Straße')}</b><br>`+(diff?`dicht oder Stau ${WXN[CMP]} ${fmt(r.w*100)} % · trocken ${fmt(r.d*100)} % der Zeit`:`${fmt(v*100)} % der Zeit dicht oder gestaut<br>davon zäh/gestaut ${fmt(sum(s.h,I)/snaps*100)} %`)).addTo(layer);
   }
   if(best){const g=best.s.g[0],m=g[Math.floor(g.length/2)],nm=stopNear(m[0],m[1]),wo=`<a href="#" class="go">${/\d\.\d+,/.test(nm)?'an dieser Stelle (zeigen)':esc(nm)}</a>`,art=best.s.k&&best.s.k!=='unbekannt'?` (${esc(best.s.k)})`:'';
    ans(diff?`${ctx()}Bei ${BEI[CMP]} nimmt der Stau am stärksten zu ${wo}${art}: <b>${fmt(best.v*100)} Prozentpunkte</b> mehr der Zeit dicht oder gestaut als bei trockenem Wetter.`
@@ -316,7 +322,7 @@ $('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
   $('topLab').hidden=false;$('topLab').textContent=diff?`Hier ${CMP==='schnee'?'bremsen':'bremst'} ${BEI[CMP]} die Busse am meisten (pro Abschnitt)`:'Hier verlieren Busse am meisten Zeit (pro Abschnitt zwischen zwei Halten)';
   for(const p of D.pairs){
    let v,n;
-   if(diff){const cw=sum(p.c,Iw),cd=sum(p.c,Id);if(cw<minN||cd<minN)continue;v=sum(p.s,Iw)/cw-sum(p.s,Id)/cd;n=cw+cd}
+   if(diff){const r=cmpStd(SX,i=>[p.s[i]||0,p.c[i]||0],15);if(!r)continue;v=r.w-r.d;n=r.nw+r.nd}
    else{n=sum(p.c,I);if(n<minN)continue;v=sum(p.s,I)/n}
    if(!diff&&v<5)continue;
    const col=diff?div(v/60):heat(v/120);
@@ -335,13 +341,15 @@ $('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
  // Stau-Anteil wie auf der Live-Karte (Mittel je Abfrage); ältere Daten ohne diese Zählung: alte Rechnung
  const share=ix=>{const jn=D.jamshare_n?ix.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare_n[i]:0),0):0;if(jn)return ix.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100;const n=sum(D.netsize,ix);return n?sum(D.jamsum,ix)/n*100:null};
  const loss=ix=>{const s=ix.reduce((a,i)=>a+D.bus[i][0],0),n=ix.reduce((a,i)=>a+D.bus[i][1],0);return n?s/n:null};
+ const shF=i=>D.jamshare_n?(D.jamshare[i]!=null?[D.jamshare[i]*D.jamshare_n[i],D.jamshare_n[i]]:[0,0]):[D.jamsum[i]||0,D.netsize[i]||0];
+ const ks=cmpStd(SX,shF,1),kb=cmpStd(SX,i=>D.bus[i],1);
  $('kpis').innerHTML=[
-  [`${fmt(share(diff?I:I),1)} %`,'des Straßennetzes dicht oder gestaut'],
+  [`${fmt(share(I),1)} %`,'des Straßennetzes dicht oder gestaut'],
   [`${fmt(loss(I),0)} s`,'Ø Verlust je Bus-Abschnitt'],
-  [`${fmt(share(Id),1)} % / ${fmt(share(Iw),1)} %`,`Stau-Anteil trocken / ${WXN[CMP]}`],
-  [`${fmt(loss(Id),0)} / ${fmt(loss(Iw),0)} s`,`Bus-Verlust trocken / ${WXN[CMP]}`]
+  [ks?`${fmt(ks.d*100,1)} % / ${fmt(ks.w*100,1)} %`:'–',`dicht oder Stau: trocken / ${WXN[CMP]}`],
+  [kb?`${fmt(kb.d,0)} / ${fmt(kb.w,0)} s`:'–',`Bus-Verlust trocken / ${WXN[CMP]}`]
  ].map(([b,s])=>kpiTile(b,s)).join('');
- $('warn').textContent=coverage(snaps)+FERIEN_NOTE;
+ $('warn').textContent=coverage(snaps)+CMP_NOTE+FERIEN_NOTE;
 }
 
 let CMP='nass';  // Vergleichswetter zu trocken: Regen, oder Schnee/Hitze wenn gewählt
@@ -349,19 +357,20 @@ const WXN={trocken:'trocken',nass:'Regen',schnee:'Schnee',hitze:'Hitze'};
 const BEI={nass:'Regen',schnee:'Schnee und Glätte',hitze:'Hitze'};
 const isDiff=()=>st.cmp&&['nass','schnee','hitze'].includes(st.wx);
 const FERIEN_NOTE=' „Werktage“ heißt Montag bis Freitag außerhalb der Hamburger Schulferien; Feiertage zählen wie Wochenende.';
-function coverage(snaps){const hrs=snaps*5/60,wetH=(D.wxcount.nass||0)*5/60,h=k=>(D.wxcount[k]||0)*5/60;
+function coverage(snaps){const CH=D.cellhours,h=k=>CH?sum(CH,idx(k)):(D.wxcount[k]||0)*10/60,hrs=CH?sum(CH,idx('alle')):snaps*10/60,wetH=h('nass');
  if(st.wx==='schnee'||st.wx==='hitze'){const x=h(st.wx);return x<1?`Bisher gab es keine Messung ${st.wx==='schnee'?'bei Schnee oder Glätte (Schnee, Schneeregen oder Niederschlag bis 1 °C)':'bei Hitze (ab 28 °C)'}. Sobald das Wetter in Hamburg so ist, füllt sich diese Ansicht von selbst.`:`Grundlage: ${fmt(x,1)} Stunden ${st.wx==='schnee'?'mit Schnee oder Glätte':'mit Hitze ab 28 °C'}. `+(x<6?'Das ist noch wenig, die Werte schwanken stark.':'')}
  return hrs<72||wetH<6?`Bisher ${fmt(hrs,1)} Stunden aufgezeichnet, davon ${fmt(wetH,1)} mit Regen. Aussagekräftig wird der Vergleich nach ein bis zwei Wochen mit mehreren Regentagen.`:`Grundlage: ${fmt(hrs,0)} Stunden, davon ${fmt(wetH,0)} mit Regen.`}
 
 // ---- Pünktlichkeit je Buslinie (Abfahrt ≥ 3 min nach Fahrplan = verspätet)
 let selLine=null;
-function drawPunct(diff,I,Iw,Id){
- const MIN=20,L0=D.lines||[];
+function drawPunct(diff,I,Iw,Id,SX){
+ const MIN=diff?50:100,L0=D.lines||[];  // gezählt wird jede gemessene Abfahrt; erst ab einer gewissen Menge ist die Quote belastbar
  const stat=(x,ix)=>{const n=sum(x.n,ix);return n?{n,d:sum(x.d,ix)/n/60,late:sum(x.x,ix)/n*100}:{n:0}};
  const all=(ix)=>{let n=0,d=0,x=0;for(const l of L0){n+=sum(l.n,ix);d+=sum(l.d,ix);x+=sum(l.x,ix)}return n?{n,d:d/n/60,late:x/n*100}:{n:0}};
  const rows=[];
  for(const l of L0){
-  if(diff){const w=stat(l,Iw),t=stat(l,Id);if(w.n<MIN||t.n<MIN)continue;rows.push({l,v:w.late-t.late,dd:w.d-t.d,n:w.n+t.n,w,t})}
+  if(diff){const r=cmpStd(SX,i=>[l.x[i]||0,l.n[i]||0],MIN),q=r&&cmpStd(SX,i=>[l.d[i]||0,l.n[i]||0],MIN);if(!r)continue;
+   rows.push({l,v:(r.w-r.d)*100,dd:(q.w-q.d)/60,n:r.nw+r.nd,w:{late:r.w*100},t:{late:r.d*100}})}
   else{const a=stat(l,I);if(a.n<MIN)continue;rows.push({l,v:a.late,dd:a.d,n:a.n})}}
  rows.sort((a,b)=>b.v-a.v);
  {const A=all(I),r=rows[0];if(r)ans(diff?`${ctx()}Bei ${BEI[CMP]} leidet <b>Linie ${esc(r.l.l)}</b> am meisten: <b>${fmt(r.v)} Prozentpunkte</b> mehr Abfahrten mit 3 Minuten Verspätung oder mehr als bei trockenem Wetter.`
@@ -375,25 +384,25 @@ function drawPunct(diff,I,Iw,Id){
  // Karte: Abschnitte der gewählten Linie, eingefärbt nach Zeitverlust
  if(selLine){for(const p of D.pairs){if(!p.l.includes(selLine))continue;const n=sum(p.c,I);if(!n)continue;const v=sum(p.s,I)/n;
   L.polyline(p.g,{renderer:rend,color:heat(Math.max(0,v)/120),weight:5,opacity:.95}).bindPopup(`<b>${esc(p.a)} → ${esc(p.b)}</b><br>Ø ${fmt(v)} s langsamer als Fahrplan<br><span style="opacity:.7">${n} Messungen, alle Linien auf diesem Abschnitt</span>`).addTo(layer)}}
- const A=all(I),T=all(Id),W=all(Iw);
+ const A=all(I),LN=D.cells.map((_,i)=>L0.reduce((a,l)=>a+(l.n[i]||0),0)),LX=D.cells.map((_,i)=>L0.reduce((a,l)=>a+(l.x[i]||0),0)),TW=cmpStd(SX,i=>[LX[i],LN[i]],MIN);
  $('kpis').innerHTML=[[`${fmt(A.n?100-A.late:null)} %`,'der Abfahrten pünktlich (unter 3 min)'],[`${A.n?(A.d>=0?'+':'')+fmt(A.d,1):'–'} min`,'Ø Abweichung vom Fahrplan'],
-  [`${fmt(T.n?100-T.late:null)} % / ${fmt(W.n?100-W.late:null)} %`,`pünktlich trocken / ${WXN[CMP]}`],[`${rows.length}`,`Linien mit mindestens ${MIN} Messungen`]].map(([b,s])=>kpiTile(b,s)).join('');
+  [TW?`${fmt(100-TW.d*100)} % / ${fmt(100-TW.w*100)} %`:'–',`pünktlich trocken / ${WXN[CMP]}`],[`${rows.length}`,`Linien mit mindestens ${MIN} Messungen`]].map(([b,s])=>kpiTile(b,s)).join('');
  $('scale').innerHTML=selLine?`<span>Linie ${esc(selLine)}: +0 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`:`<span style="flex:1">Linie in der Liste antippen: ihre Abschnitte erscheinen auf der Karte.</span>`;
- $('warn').textContent=coverage(sum(D.snaps,I))+' Gemessen wird die Abfahrt an jedem Halt, an dem ein Bus gerade vorbeikommt (Echtzeit, Stichprobe alle 5 Minuten). Busse seit dem 7.12.2026; U-Bahn, S-Bahn, Regionalbahn und Fähren seit dem 8.12.2026 (bei Bahnen nur die Verspätung, keine Abschnitte).'+FERIEN_NOTE;
+ $('warn').textContent=coverage(sum(D.snaps,I))+' Gemessen wird die Abfahrt an jedem Halt, an dem ein Bus gerade vorbeikommt (Echtzeit, Stichprobe etwa alle 10 Minuten). Busse seit dem 7.12.2026; U-Bahn, S-Bahn, Regionalbahn und Fähren seit dem 8.12.2026 (bei Bahnen nur die Verspätung, keine Abschnitte).'+CMP_NOTE+FERIEN_NOTE;
 }
 function fitLine(l){const g=D.pairs.filter(p=>p.l.includes(l)).flatMap(p=>p.g);if(g.length)map.fitBounds(L.latLngBounds(g),{padding:[40,40],maxZoom:15})}
 
 // ---- Parkhäuser: mittlere Auslastung je Wetter/Tageszeit/Tagtyp
-function drawPark(diff,I,Iw,Id){
+function drawPark(diff,I,Iw,Id,SX){
  const P=D.parking||[],avg=(p,ix)=>{const n=sum(p.c,ix);return n>=1?sum(p.s,ix)/n:null};
  const tot=ix=>{const s=ix.reduce((a,i)=>a+D.parktot[i][0],0),n=ix.reduce((a,i)=>a+D.parktot[i][1],0);return n?s/n:null};
  const rows=[];
  for(const p of P){
-  const a=avg(p,I),w=avg(p,Iw),d=avg(p,Id),v=diff?(w!=null&&d!=null?w-d:null):a;if(v==null)continue;
+  const r=cmpStd(SX,i=>[p.s[i]||0,p.c[i]||0],20),a=avg(p,I),w=r?r.w:null,d=r?r.d:null,v=diff?(r?w-d:null):a;if(v==null)continue;
   rows.push({p,v,n:sum(p.c,diff?[...Iw,...Id]:I)});
   L.circleMarker(p.ll,{renderer:rend,radius:5+Math.sqrt(p.total||100)/4,weight:1.2,color:'#111',fillColor:diff?div(v/20):heat(v/100),fillOpacity:.92})
    .bindPopup(`<b>${esc(p.name)}</b><br>${p.total?fmt(p.total)+' Stellplätze<br>':''}`+(diff?`bei ${BEI[CMP]} ${v>0?'+':''}${fmt(v)} Prozentpunkte voller`:`Ø ${fmt(v)} % belegt`)+
-    `<br>trocken ${fmt(d)} % · Regen ${fmt(w)} %<br><span style="opacity:.7">${rows.at(-1).n} Messungen</span>`).addTo(layer);
+    `<br>trocken ${fmt(d)} % · ${WXN[CMP]} ${fmt(w)} %<br><span style="opacity:.7">${rows.at(-1).n} Messungen</span>`).addTo(layer);
  }
  rows.sort((a,b)=>b.v-a.v);const top=rows.slice(0,8);
  if(top[0])ans(diff?`${ctx()}Bei ${BEI[CMP]} füllt sich <b>${esc(top[0].p.name)}</b> am stärksten: <b>${fmt(top[0].v)} Prozentpunkte</b> voller als bei trockenem Wetter.`
@@ -401,10 +410,10 @@ function drawPark(diff,I,Iw,Id){
  $('topLab').hidden=false;$('topLab').textContent=diff?`Bei ${BEI[CMP]} am stärksten zusätzlich belegt`:'Am vollsten';
  $('top').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.p.name)}<br><span class="ln">${t.p.total?fmt(t.p.total)+' Plätze · ':''}${t.n} Messungen</span></span><span class="v">${diff&&t.v>0?'+':''}${fmt(t.v)}${diff?' Pkt':' % belegt'}</span></li>`).join('')||'<li>Noch keine Werte für diese Auswahl.</li>';
  $('top').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.setView(top[+li.dataset.i].p.ll,16)};
- $('kpis').innerHTML=[[`${fmt(tot(I))} %`,'Ø Auslastung der Parkhäuser'],[`${rows.length}`,'Parkhäuser mit Meldungen'],[`${fmt(tot(Id))} % / ${fmt(tot(Iw))} %`,`Auslastung trocken / ${WXN[CMP]}`],
+ $('kpis').innerHTML=[[`${fmt(tot(I))} %`,'Ø Auslastung der Parkhäuser'],[`${rows.length}`,'Parkhäuser mit Meldungen'],(()=>{const r=cmpStd(SX,i=>D.parktot[i],1);return[r?`${fmt(r.d)} % / ${fmt(r.w)} %`:'–',`Auslastung trocken / ${WXN[CMP]}`]})(),
   [`${fmt(sum(D.parktot.map(x=>x[1]),I))}`,'Einzelmeldungen']].map(([b,s])=>kpiTile(b,s)).join('');
  $('scale').innerHTML=diff?`<span>bei ${BEI[CMP]} leerer</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>voller</span>`:`<span>leer</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>voll</span>`;
- $('warn').textContent=coverage(sum(D.snaps,I))+' Von 133 Parkhäusern melden nur etwa 30 ihre Belegung; gezählt werden nur Meldungen, die höchstens 20 Minuten alt sind.'+FERIEN_NOTE;
+ $('warn').textContent=coverage(sum(D.snaps,I))+' Von 133 Parkhäusern melden nur etwa 30 ihre Belegung; gezählt werden nur Meldungen, die höchstens 20 Minuten alt sind.'+CMP_NOTE+FERIEN_NOTE;
 }
 
 function drawRad(){
@@ -556,18 +565,22 @@ function drawWechsel(){
  const k=st.wk,L4=PHL[k];
  $('steps').innerHTML=L4.map(([i,t],n)=>`<button data-p="${n}" aria-pressed="${st.wp===n}"><span style="font-size:17px">${i}</span><br>${t}</button>`).join('')+`<button class="play" aria-pressed="${!!playT}" title="${playT?'Anhalten':'Abspielen'}">${playT?'❚❚':'▶'}</button>`;
  if(!UW){$('wFind').textContent='Lade Auswertung …';$('wTab').innerHTML='';if(!Uload){Uload=true;fetch('data/umschwung.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{UW=d;if(curView()==='wechsel')drawWechsel()}).catch(e=>{$('wFind').textContent='Die Auswertung zum Wetterumschwung gibt es noch nicht. Sie entsteht beim nächsten Auswertungslauf.'})}return}
- const P=['trocken',k+'0',k+'1',k+'2'].map(p=>UW.phases.indexOf(p)),NT=UW.tb.length;
+ const P=['trocken',k+'0',k+'1',k+'2'].map(p=>UW.phases.indexOf(p)),NT=UW.tb.length,ND=UW.dg?UW.dg.length:1;
  const tbs=st.wtb==='alle'?UW.tb.map((_,i)=>i):[UW.tb.indexOf(st.wtb)];
- const cells=pi=>tbs.map(t=>P[pi]*NT+t);
+ // Schichten: Tageszeit × (Werktag | Wochenende/Feiertag); ältere Dateien ohne Tagtyp: nur Tageszeit
+ const SL=tbs.flatMap(t=>[...Array(ND).keys()].map(d=>t*ND+d)),at=(pi,sl)=>P[pi]*NT*ND+sl;
+ const cells=pi=>SL.map(sl=>at(pi,sl));
  const g=(a,i)=>(a&&a[i])||0;
- // Kennzahlen je Phase. Bei „alle Tageszeiten“ nach der Tageszeit-Verteilung der 1. Stunde gewichtet,
- // sonst stünde ein Schauer im Feierabendverkehr gegen ruhige trockene Nachtstunden.
- const wts=tbs.map(t=>g(UW.snaps,P[1]*NT+t)),wsum=wts.reduce((a,b)=>a+b,0);
- const std=(f)=>(pi)=>{if(tbs.length===1)return f([P[pi]*NT+tbs[0]]);let s=0,w=0;tbs.forEach((t,j)=>{const v=f([P[pi]*NT+t]);if(v!=null&&wts[j]){s+=v*wts[j];w+=wts[j]}});return w?s/w:f(cells(pi))};
- const punct=std(ix=>{let n=0,x=0;for(const l of UW.lines)for(const i of ix){n+=g(l.n,i);x+=g(l.x,i)}return n>=20?100-x/n*100:null});
+ // Kennzahlen je Phase, nach der Verteilung der 1. Stunde auf Tageszeit und Tagtyp gewichtet,
+ // sonst stünde ein Schauer im Feierabendverkehr gegen ruhige trockene Nachtstunden oder Sonntage.
+ const wts=SL.map(sl=>g(UW.snaps,at(1,sl)));
+ const std=(f)=>(pi)=>{let s=0,w=0;SL.forEach((sl,j)=>{const v=f([at(pi,sl)]);if(v!=null&&wts[j]){s+=v*wts[j];w+=wts[j]}});return w?s/w:f(cells(pi))};
+ const punct=std(ix=>{let n=0,x=0;for(const l of UW.lines)for(const i of ix){n+=g(l.n,i);x+=g(l.x,i)}return n>=50?100-x/n*100:null});
  const loss=std(ix=>{let s=0,n=0;for(const i of ix){s+=UW.bus[i]?UW.bus[i][0]:0;n+=UW.bus[i]?UW.bus[i][1]:0}return n>=20?s/n:null});
  const jam=std(ix=>{let s=0,n=0;for(const i of ix){if(UW.jamshare[i]!=null){s+=UW.jamshare[i]*UW.snaps[i];n+=UW.snaps[i]}}return n>=3?s/n*100:null});
- const rows=[['🚌 pünktlich',[0,1,2,3].map(punct),v=>fmt(v)+' %',false],['⏱️ Bus-Verlust',[0,1,2,3].map(loss),v=>fmt(v)+' s',true],['🚗 Stau-Anteil',[0,1,2,3].map(jam),v=>fmt(v,1)+' %',true]];
+ if(!(UW.onsets[k]>0)){$('wTab').innerHTML='';$('wTop').innerHTML='';$('wTopLab').textContent='';$('wScale').innerHTML='';$('wNote').textContent='Wetter: DWD-Station Hamburg über Bright Sky.';
+  $('wFind').innerHTML=`Bisher hat Staucast noch keinen Wechsel von trockenem Wetter zu ${k==='r'?'Regen':'Schnee oder Glätte'} gemessen. Sobald es so weit ist, füllt sich diese Ansicht von selbst.`;return}
+ const rows=[['🚌 pünktlich',[0,1,2,3].map(punct),v=>fmt(v)+' %',false],['⏱️ Bus-Verlust',[0,1,2,3].map(loss),v=>fmt(v)+' s',true],['🚗 dicht/Stau',[0,1,2,3].map(jam),v=>fmt(v,1)+' %',true]];
  $('wTab').innerHTML='<span></span>'+L4.map(([i,t],n)=>`<span class="h" title="${t}">${i}${n===1?'¹':n===3?'²':''}</span>`).join('')+
   rows.map(([lab,vals,f,worse])=>{const mx=Math.max(...vals.filter(v=>v!=null),0)||1,mn=Math.min(...vals.filter(v=>v!=null));
    return`<span class="k">${lab}</span>`+vals.map((v,n)=>`<span class="c${n===st.wp?' on':''}">${v==null?'–':f(v)}<i style="width:${v==null?0:Math.max(6,(worse?v/mx:(100-v)/(100-mn||1))*100)}%;${worse?'':'background:var(--rain)'}"></i></span>`).join('')}).join('');
@@ -582,7 +595,7 @@ function drawWechsel(){
  if(wl()==='stau'){
   const sn=ix=>ix.reduce((a,i)=>a+g(UW.snaps,i),0),S=sn(cx),S0=sn(c0),S1=sn(c1);
   for(const [i,a] of Object.entries(UW.traffic)){const s=D.traffic[+i];if(!s||!S)continue;const v=cx.reduce((x,c)=>x+g(a,c),0)/S;
-   if(S0&&S1){const d=c1.reduce((x,c)=>x+g(a,c),0)/S1-c0.reduce((x,c)=>x+g(a,c),0)/S0;if(d>.02)top.push({v:d,g:s.g.flat(),t:s.k||'Straße',n:''})}
+   if(S0&&S1){const d=c1.reduce((x,c)=>x+g(a,c),0)/S1-c0.reduce((x,c)=>x+g(a,c),0)/S0;if(d>.02)top.push({v:d,g:s.g.flat(),s,n:''})}
    if(v<.02)continue;
    for(const gg of s.g)L.polyline(gg,{renderer:rend,color:heat(v/.6),weight:1.5+v*5,opacity:.9}).bindPopup(`<b>${esc(s.k||'Straße')}</b><br>${L4[pc][1]}: ${fmt(v*100)} % der Zeit dicht oder gestaut`).addTo(layer)}
   $('wScale').innerHTML=`<span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>60 %+ der Zeit dicht</span>`;
@@ -595,13 +608,16 @@ function drawWechsel(){
   $('wScale').innerHTML=`<span>+5 s</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>+2 min je Abschnitt</span>`;
  }
  top.sort((a,b)=>b.v-a.v);top=top.slice(0,8);
+ // Straßen haben keinen Namen, nur eine Art: nach der nächsten Haltestelle benennen (erst für die 8 angezeigten)
+ for(const t of top)if(t.s){const g0=t.s.g[0],m=g0[Math.floor(g0.length/2)],nm=stopNear(m[0],m[1]),art=t.s.k&&t.s.k!=='unbekannt'?t.s.k:'';
+  t.t=/\d\.\d+,/.test(nm)?(art||'Straßenabschnitt'):nm;t.n=/\d\.\d+,/.test(nm)?'':art}
  $('wTopLab').textContent=`Hier wird es in der 1. Stunde ${k==='r'?'Regen':'Schnee'} zuerst eng (gegenüber trocken)`;
  $('wTop').innerHTML=top.map((t,i)=>`<li data-i="${i}"><span>${esc(t.t)}${t.n?`<br><span class="ln">${esc(t.n)}</span>`:''}</span><span class="v">+${wl()==='stau'?fmt(t.v*100)+' Pkt':dur(t.v)}</span></li>`).join('')||'<li>Noch zu wenige Messungen für diese Auswahl.</li>';
  $('wTop').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)map.fitBounds(L.latLngBounds(top[+li.dataset.i].g),{maxZoom:16,padding:[40,40]})};
  const h=pi=>UW.hours?UW.hours[UW.phases[P[pi]]]:cells(pi).reduce((a,i)=>a+g(UW.snaps,i),0)*10/60;
  $('wNote').innerHTML=`Grundlage: ${on} Mal ${k==='r'?'Regenbeginn':'Schnee- oder Glättebeginn'} nach mindestens 3 trockenen Stunden; gemessen ${fmt(h(0))} h trocken, ${fmt(h(1),1)} h in der 1. Stunde, ${fmt(h(2),1)} h danach, ${fmt(h(3),1)} h nach dem Ende${st.wtb==='alle'?'':' (alle Tageszeiten)'}. `+
   (on<10?'Das ist noch wenig, die Werte schwanken stark und werden mit jedem Schauer genauer. ':'')+`¹ die erste Stunde ab Beginn. ² bis 2 Stunden nach dem Ende, Straßen oft noch nass. „Trocken“ heißt hier: seit mindestens 3 Stunden kein Niederschlag. `+
-  (st.wtb==='alle'?'Die Zahlen in der Tabelle sind nach Tageszeit ausgeglichen, damit ein Schauer im Berufsverkehr nicht gegen ruhige Nachtstunden steht. ':'')+'Wetter: DWD-Station Hamburg über Bright Sky.';
+  `Die Zahlen in der Tabelle sind nach ${st.wtb==='alle'?'Tageszeit und ':''}Werktag/Wochenende ausgeglichen, damit ein Schauer im Berufsverkehr nicht gegen ruhige Nachtstunden oder Sonntage steht. `+'Wetter: DWD-Station Hamburg über Bright Sky.';
 }
 
 // ---- Steuerung: Thema (Kachel) → Ansicht → Wetter. Die Überschrift ergibt sich daraus als Frage.
@@ -653,7 +669,7 @@ function renderFacts(){
   const p=100-x/n*100;v.bus=n?[fmt(p)+' %','Ø pünktlich',p>=85?'g':p>=70?'y':'r','Anteil der Abfahrten, die pünktlich waren (unter 3 min zu spät), Durchschnitt aller Messungen'+seit]:null;
   // wie die Live-Karte: Anteil dicht bis gestaut je Abfrage, gemittelt (die Stadt liefert manche Abschnitte doppelt)
   const jn=D.jamshare_n?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare_n[i]:0),0):0;
-  const ns=jn||sum(D.netsize,all),j=jn?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100:ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','Ø im Stau',j<=15?'g':j<=30?'y':'r','Anteil der Straßen mit dichtem oder gestautem Verkehr, Durchschnitt aller Tage und Uhrzeiten'+seit+'. Die Lage jetzt zeigt die Live-Karte.']:null;
+  const ns=jn||sum(D.netsize,all),j=jn?all.reduce((s,i)=>s+(D.jamshare[i]!=null?D.jamshare[i]*D.jamshare_n[i]:0),0)/jn*100:ns?sum(D.jamsum,all)/ns*100:0;v.stau=ns?[fmt(j)+' %','Ø dicht oder Stau',j<=15?'g':j<=30?'y':'r','Anteil der gemessenen Straßenabschnitte mit dichtem Verkehr oder Stau (überwiegend „dicht“, nur ein kleiner Teil zäh oder gestaut), Durchschnitt aller Tage und Uhrzeiten'+seit+'. Die Lage jetzt zeigt die Live-Karte.']:null;
   const b=D.bike;if(b){const H=[...Array(12)].map((_,i)=>i+7),avg=k=>H.reduce((s,h)=>s+(b[k][h]||0),0)/H.length;const w=(1-avg('werktag_nass')/avg('werktag_trocken'))*100;v['rad-regen']=[fmt(w)+' %','weniger Radler',w<=15?'g':w<=40?'y':'r','So viel weniger Radfahrer sind bei Regen unterwegs (werktags 7–19 Uhr)']}}
  if(U){const last=Math.max(...U.map(r=>r[2])),a=U.filter(r=>r[2]===last).length,b=U.filter(r=>r[2]===last-1).length;v.unfaelle=[fmt(a),'in '+last,!b?'r':a<b?'g':a<=b*1.05?'y':'r',`Rad-Unfälle mit Verletzten ${last}`+(b?`, Vorjahr ${fmt(b)}`:'')]}
  $('facts').innerHTML=CARDS.map(([id,k])=>{const f=v[id]||['…',''];return`<button data-q="${id}" aria-pressed="${CARD_OF[st.view]===id}"${f[3]?` title="${f[3]}"`:''}><span class="f-k"><span class="f-i" aria-hidden="true">${ICON[id]}</span>${k}</span><b>${f[2]?`<i class="amp ${f[2]}" aria-hidden="true"></i>`:''}${f[0]}</b><span class="f-s">${f[1]}</span></button>`}).join('');
