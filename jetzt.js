@@ -275,7 +275,12 @@ window.HHJetzt = function (el, o) {
     const rd = S.rd;
     if (rd && rd.skip) {}
     else if (!rd) h += row('rd', '🚗', 'Straße', 'lädt …', 'none');
-    else if (rd.err) h += row('rd', '🚗', 'Straße', 'nicht erreichbar', 'none');
+    else if (rd.err) {
+      // Stadt Hamburg liefert keine Live-Daten: typischen Wert um diese Zeit zeigen (eigene Messungen)
+      const us = hhArt() ? usualShare(c) : null;
+      h += us != null ? row('rd', '🚗', 'Straße', `sonst ${pc(us)} dicht`, 'none', `Die Stadt Hamburg liefert gerade keine Live-Verkehrslage. Sonst sind um diese Zeit ${pc(us)} der gemessenen Straßenabschnitte dicht oder gestaut (eigene Messungen). Auf der Karte siehst du so lange, wo es um diese Zeit oft dicht ist.`, 'traffic')
+        : row('rd', '🚗', 'Straße', 'gerade keine Daten', 'none', 'Die Verkehrslage ist gerade nicht erreichbar.');
+    }
     else {
       const us = rd.stadt ? null : usualShare(c), ratio = us ? rd.share / us : null;
       const value = `${pc(rd.share)} dicht` + (ratio == null ? '' : ratio > 1.15 ? ' ↑' : ratio < .87 ? ' ↓' : '');

@@ -1,0 +1,226 @@
+"""Linienverläufe für die Heatmaps der 39 Städte außerhalb Hamburgs.
+
+Der eigene Server liefert je Stadt die Abschnitte von Halt zu Halt nur mit den beiden Haltestellen
+(daten/heatmap/<stadt>.json), auf der Karte wären das gerade Striche. Dieses Skript fragt beim eigenen
+MOTIS-Server, welchen Weg Busse und Bahnen zwischen den Halten fahren (map/trips, Fahrplan mit Linienverlauf),
+und speichert je Stadt den Verlauf jedes Abschnitts:
+
+  data/verlauf/<stadt>.json   {"stand", "n", "treffer", "v": {"Halt A|Halt B|Art": [[lat, lon, polyline], ...]}}
+
+lat/lon ist die erste Haltestelle (falls es dieselben Namen mehrmals gibt), polyline im Google-Format (5 Stellen).
+Je Lauf werden nur wenige Städte geholt (die ältesten zuerst), jede etwa einmal am Tag. Ein Verlauf, der
+einmal gefunden wurde, bleibt, auch wenn die Linie bei der nächsten Abfrage gerade nicht fährt.
+
+  python linienverlauf.py              # bis zu 90 Sekunden, älteste Städte zuerst
+  python linienverlauf.py stuttgart    # nur diese Stadt
+"""
+import datetime as dt, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from zoneinfo import ZoneInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "data", "verlauf")
+HM = "https://motis.staucast.de/daten/heatmap/"
+TR = "https://motis.staucast.de/api/v1/map/trips"
+UA = {"User-Agent": "staucast-verlauf/1.0 (+https://staucast.de)"}
+TZ = ZoneInfo("Europe/Berlin")
+BUDGET = 90          # Sekunden je Lauf
+ALT = 20 * 3600      # eine Stadt höchstens etwa einmal am Tag neu holen
+# Zeitfenster (Ortszeit, nächster Werktag): zu diesen Zeiten fahren fast alle Linien
+FENSTER = [(7, 40), (12, 30), (16, 45), (20, 30)]
+DAUER = 12           # Minuten je Fenster
+ART = {"Bus": {"BUS", "COACH"}, "U-Bahn": {"SUBWAY", "METRO"}, "S-Bahn": {"SUBURBAN"}, "Straßenbahn": {"TRAM"},
+       "Regionalzug": {"REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "RAIL"}, "Fähre": {"FERRY"}}
+
+
+def get(url, timeout=120):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+        return json.load(r)
+
+
+def decode(s):
+    i = lat = lng = 0
+    out = []
+    while i < len(s):
+        for w in (0, 1):
+            sh = r = 0
+            while True:
+                b = ord(s[i]) - 63
+                i += 1
+                r |= (b & 31) << sh
+                sh += 5
+                if b < 32:
+                    break
+            v = ~(r >> 1) if r & 1 else r >> 1
+            if w:
+                lng += v
+            else:
+                lat += v
+        out.append((lat / 1e5, lng / 1e5))
+    return out
+
+
+def encode(pts):
+    out, pl, pg = [], 0, 0
+    for la, lo in pts:
+        a, b = round(la * 1e5), round(lo * 1e5)
+        for v in (a - pl, b - pg):
+            v = ~(v << 1) if v < 0 else v << 1
+            while v >= 0x20:
+                out.append(chr((0x20 | (v & 0x1f)) + 63))
+                v >>= 5
+            out.append(chr(v + 63))
+        pl, pg = a, b
+    return "".join(out)
+
+
+def simpl(g, tol=3.5e-5):
+    """Douglas-Peucker in Grad (3,5e-5 entspricht etwa 3 m)."""
+    if len(g) < 3:
+        return g
+    keep = [False] * len(g)
+    keep[0] = keep[-1] = True
+    k = math.cos(math.radians(g[0][0]))
+    st = [(0, len(g) - 1)]
+    while st:
+        i, j = st.pop()
+        (y1, x1), (y2, x2) = g[i], g[j]
+        dx, dy = (x2 - x1) * k, y2 - y1
+        L2 = dx * dx + dy * dy
+        best, bi = 0.0, None
+        for m in range(i + 1, j):
+            px, py = (g[m][1] - x1) * k, g[m][0] - y1
+            t = max(0.0, min(1.0, (px * dx + py * dy) / L2)) if L2 else 0.0
+            d = (px - t * dx) ** 2 + (py - t * dy) ** 2
+            if d > best:
+                best, bi = d, m
+        if bi is not None and best > tol * tol:
+            keep[bi] = True
+            st += [(i, bi), (bi, j)]
+    return [p for p, kk in zip(g, keep) if kk]
+
+
+def m(a, b):
+    """Abstand in Metern."""
+    return math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * math.cos(math.radians(a[0])))
+
+
+def laenge(g):
+    return sum(m(g[i], g[i + 1]) for i in range(len(g) - 1))
+
+
+def staedte():
+    t = open(os.path.join(HERE, "stadtwahl.js"), encoding="utf-8").read()
+    return [s[1] for s in json.loads(re.search(r"const STAEDTE = (\[.*?\]);", t, re.S)[1]) if s[1] != "hamburg"]
+
+
+def fenster():
+    """Startzeiten am nächsten Werktag (Mo-Fr, nicht heute), in UTC."""
+    d = dt.datetime.now(TZ).date() + dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d += dt.timedelta(days=1)
+    return [dt.datetime(d.year, d.month, d.day, h, mi, tzinfo=TZ).astimezone(dt.timezone.utc) for h, mi in FENSTER]
+
+
+def stadt(slug):
+    try:
+        hm = get(HM + slug + ".json", 60)
+    except urllib.error.HTTPError as x:  # Stadt wird (noch) nicht gemessen: morgen wieder nachsehen
+        print(slug, "keine Heatmap:", x)
+        return {"stand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "n": 0, "treffer": 0, "v": {}}
+    except Exception as x:
+        print(slug, "keine Heatmap:", x)
+        return None
+    ab = [x for i, x in enumerate(hm.get("abschnitte") or []) if len(x.get("g") or []) >= 2 and (x.get("m", 0) >= 10 or i < 20)]
+    if not ab:
+        print(slug, "noch keine Abschnitte")
+        return {"stand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "n": 0, "treffer": 0, "v": {}}
+    la = [p[0] for x in ab for p in (x["g"][0], x["g"][-1])]
+    lo = [p[1] for x in ab for p in (x["g"][0], x["g"][-1])]
+    box = (min(la) - .01, min(lo) - .015, max(la) + .01, max(lo) + .015)
+    # alle Fahrten-Abschnitte zwischen zwei Halten, je Namenspaar
+    kand = {}
+    for t0 in fenster():
+        q = urllib.parse.urlencode({"zoom": 16, "min": f"{box[0]},{box[1]}", "max": f"{box[2]},{box[3]}",
+                                    "startTime": t0.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                    "endTime": (t0 + dt.timedelta(minutes=DAUER)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        try:
+            segs = get(f"{TR}?{q}")
+        except Exception as x:
+            print(slug, "Fahrten nicht geladen:", x)
+            continue
+        for s in segs:
+            fr, to, pl = s.get("from") or {}, s.get("to") or {}, s.get("polyline")
+            if not pl or not fr.get("name") or not to.get("name"):
+                continue
+            kand.setdefault((fr["name"], to["name"]), {})[pl] = (s.get("mode"), (fr.get("lat"), fr.get("lon")), (to.get("lat"), to.get("lon")))
+    try:
+        alt = json.load(open(os.path.join(OUT, slug + ".json"), encoding="utf-8")).get("v", {})
+    except Exception:
+        alt = {}
+    v, treffer = {}, 0
+    for x in ab:
+        a, b, art = x.get("a"), x.get("b"), x.get("art") or ""
+        p0, p1 = x["g"][0], x["g"][-1]
+        key = f"{a}|{b}|{art}"
+        best = None
+        for pl, (mode, f0, f1) in (kand.get((a, b)) or {}).items():
+            if None in f0 or None in f1:
+                continue
+            d0, d1 = m(p0, f0), m(p1, f1)
+            if d0 > 300 or d1 > 300:
+                continue
+            g = decode(pl)
+            if len(g) < 2:
+                continue
+            gerade = m(g[0], g[-1])
+            if laenge(g) > 4 * gerade + 600:  # Umweg, der nicht zu diesem Abschnitt passt
+                continue
+            score = d0 + d1 + (0 if mode in ART.get(art, ()) else 400)
+            if best is None or score < best[0]:
+                best = (score, g)
+        if best:
+            treffer += 1
+            e = [round(p0[0], 5), round(p0[1], 5), encode(simpl(best[1]))]
+            liste = v.setdefault(key, [])
+            if not any(m(p0, (c[0], c[1])) < 30 for c in liste):
+                liste.append(e)
+        else:  # früher gefundenen Verlauf behalten
+            for c in alt.get(key, []):
+                if m(p0, (c[0], c[1])) < 30:
+                    liste = v.setdefault(key, [])
+                    if c not in liste:
+                        liste.append(c)
+                    treffer += 1
+                    break
+    print(f"{slug}: {treffer} von {len(ab)} Abschnitten mit Verlauf, {sum(len(x) for x in kand.values())} Fahrten-Abschnitte geladen")
+    return {"stand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "n": len(ab), "treffer": treffer, "v": v}
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    nur = sys.argv[1:]
+    alle = staedte()
+    def stand(s):
+        try:
+            d = json.load(open(os.path.join(OUT, s + ".json"), encoding="utf-8"))
+            return dt.datetime.fromisoformat(d["stand"]).timestamp()
+        except Exception:
+            return 0
+    todo = nur or [s for s in sorted(alle, key=stand) if time.time() - stand(s) > ALT]
+    t0 = time.time()
+    for s in todo:
+        if not nur and time.time() - t0 > BUDGET:
+            break
+        d = stadt(s)
+        if d is None:
+            continue
+        p = os.path.join(OUT, s + ".json")
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(p + ".tmp", p)
+    if not todo:
+        print("Linienverläufe: alle Städte aktuell")
+
+
+if __name__ == "__main__":
+    main()

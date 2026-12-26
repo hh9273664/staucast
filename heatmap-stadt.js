@@ -34,7 +34,21 @@
   const AB = location.hostname === 'localhost' ? 'data/hm-test/autobahn-stadt/' : 'https://motis.staucast.de/daten/autobahn-stadt/';
   const SB = location.hostname === 'localhost' ? 'data/hm-test/stadtbaustellen.json' : 'https://motis.staucast.de/daten/stadtbaustellen.json';
   let sbP = null; const stadtBau = () => sbP || (sbP = fetch(SB, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null));
-  const S = { slug: null, name: null, view: 'bus', bus: {}, unf: {}, ab: {} };
+  const S = { slug: null, name: null, view: 'bus', bus: {}, unf: {}, ab: {}, verl: {} };
+  // Linienverlauf je Abschnitt (linienverlauf.py, aus dem Fahrplan des eigenen Servers): statt gerader Striche
+  // von Halt zu Halt folgt die Linie den Straßen und Gleisen
+  const decode = t => { let i = 0, la = 0, lo = 0; const o = []; while (i < t.length) { for (let w = 0; w < 2; w++) { let sh = 0, r = 0, c; do { c = t.charCodeAt(i++) - 63; r |= (c & 31) << sh; sh += 5 } while (c >= 32); const v = (r & 1) ? ~(r >> 1) : (r >> 1); w ? lo += v : la += v } o.push([la / 1e5, lo / 1e5]) } return o };
+  const meter = (a, b) => Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180));
+  function verlauf(d, v) {
+    if (!d || !v?.v || d._verlauf) return;
+    d._verlauf = true;
+    for (const x of d.abschnitte || []) {
+      const k = v.v[`${x.a}|${x.b}|${x.art || ''}`]; if (!k || !x.g?.length) continue;
+      let best = null, bd = 300;
+      for (const c of k) { const m = meter(x.g[0], c); if (m < bd) { bd = m; best = c } }
+      if (best) { const g = decode(best[2]); if (g.length >= 2) x.g = g }
+    }
+  }
 
   function lies() { try { return JSON.parse(localStorage.getItem('staucast.gebiet')) } catch (e) { return null } }
   function stadtZu(a) {
@@ -89,7 +103,7 @@
     const slug = S.slug; if (!slug) return;
     $('stView').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.view)));
     layer.clearLayers();
-    if (S.view === 'bus') { const d = await hole(S.bus, HM + slug + '.json'); if (slug === S.slug && S.view === 'bus') bus(d) }
+    if (S.view === 'bus') { const [d, v] = await Promise.all([hole(S.bus, HM + slug + '.json'), hole(S.verl, `data/verlauf/${slug}.json`)]); verlauf(d, v); if (slug === S.slug && S.view === 'bus') bus(d) }
     else if (S.view === 'ab') { const [d, sb] = await Promise.all([hole(S.ab, AB + slug + '.json'), stadtBau()]); if (slug === S.slug && S.view === 'ab') autobahn(d, sb?.staedte?.[slug]) }
     else { const d = await hole(S.unf, `data/unfall-staedte/${slug}.json`); if (slug === S.slug && S.view === 'unf') unf(d) }
   }

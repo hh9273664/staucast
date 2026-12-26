@@ -218,8 +218,10 @@ p_snaps = [0] * NP
 p_share = [0.0] * NP
 p_share_n = [0] * NP
 p_seg = defaultdict(lambda: [0] * NP)
+traffic_last = None  # letzte Stau-Abfrage (fehlt sie länger, ist die Quelle der Stadt gestört)
 for s in jl("traffic-*.jsonl"):
     t_ = ts(s["t"])
+    traffic_last = t_ if traffic_last is None or t_ > traffic_last else traffic_last
     c = cell(t_)
     if c is None:
         continue
@@ -628,6 +630,7 @@ out = {
     "built": dt.datetime.now(TZ).isoformat(timespec="minutes"),
     "cells": [list(c) for c in CELLS],
     "range": [first, last],
+    "traffic_last": traffic_last.isoformat() if traffic_last else None,
     "snaps": snaps, "netsize": netsize, "jamsum": jamsum, "jamshare": [round(a / n, 4) if n else None for a, n in zip(share_sum, share_n)], "jamshare_n": share_n, "bus": bus_tot,
     "traffic": traffic_out, "pairs": bus_out, "bike": bike,
     "lines": [{"l": l, "k": line_cat.get(l), "n": trim(line_n[l]), "d": trim(line_d[l]), "x": trim(line_late[l]), "v": trim(line_loss[l])} for l in line_n],
@@ -646,11 +649,59 @@ os.replace(_p + ".tmp", _p)
 _nc = len(CELLS)
 _sum = lambda key: [sum((l[key][i] if i < len(l[key]) else 0) or 0 for l in out["lines"]) for i in range(_nc)]
 jetzt = {"built": out["built"], "cells": out["cells"], "late_n": _sum("n"), "late_x": _sum("x"),
-         "jamshare": out["jamshare"], "jamshare_n": out["jamshare_n"], "holidays": out["holidays"], "school": out["school"]}
+         "jamshare": out["jamshare"], "jamshare_n": out["jamshare_n"], "holidays": out["holidays"], "school": out["school"],
+         "traffic_last": out["traffic_last"]}
 _p = os.path.join(DATA, "jetzt.json")
 with open(_p + ".tmp", "w", encoding="utf-8") as f:
     json.dump(jetzt, f, ensure_ascii=False, separators=(",", ":"))
 os.replace(_p + ".tmp", _p)
+
+# Typische Verkehrslage je Tageszeit und Tagtyp (alle Wetter zusammen). Die Live-Karte zeigt sie, wenn die
+# Stadt Hamburg gerade keine Live-Daten liefert. Nur Abschnitte, die zu einer Zeit mindestens 30 % dicht sind.
+def _simpl(g, tol=6e-5):
+    """Douglas-Peucker in Grad (6e-5 entspricht etwa 5 m), damit die Datei klein bleibt."""
+    if len(g) < 3:
+        return g
+    keep = [False] * len(g)
+    keep[0] = keep[-1] = True
+    st = [(0, len(g) - 1)]
+    k = math.cos(math.radians(g[0][0]))
+    while st:
+        i, j = st.pop()
+        (y1, x1), (y2, x2) = g[i], g[j]
+        dx, dy = (x2 - x1) * k, y2 - y1
+        L2 = dx * dx + dy * dy
+        best, bi = 0.0, None
+        for m in range(i + 1, j):
+            px, py = (g[m][1] - x1) * k, g[m][0] - y1
+            t = max(0.0, min(1.0, (px * dx + py * dy) / L2)) if L2 else 0.0
+            d = (px - t * dx) ** 2 + (py - t * dy) ** 2
+            if d > best:
+                best, bi = d, m
+        if bi is not None and best > tol * tol:
+            keep[bi] = True
+            st += [(i, bi), (bi, j)]
+    return [p_ for p_, k_ in zip(g, keep) if k_]
+
+
+_tc = [(t_, d_) for t_ in TB for d_ in DT]
+_tsn = [sum(snaps[CI[(w_, t_, d_)]] for w_ in WX) for t_, d_ in _tc]
+_typ = []
+for x in traffic_out:
+    j_ = [sum((x["j"][CI[(w_, t_, d_)]] if CI[(w_, t_, d_)] < len(x["j"]) else 0) or 0 for w_ in WX) for t_, d_ in _tc]
+    h_ = [sum((x["h"][CI[(w_, t_, d_)]] if CI[(w_, t_, d_)] < len(x["h"]) else 0) or 0 for w_ in WX) for t_, d_ in _tc]
+    sj = [round(100 * a / n) if n >= 12 else None for a, n in zip(j_, _tsn)]
+    if not any(v is not None and v >= 30 for v in sj):
+        continue
+    gg = [g_ for g_ in (x["g"] if x["g"] and isinstance(x["g"][0][0], list) else [x["g"]])]
+    _typ.append({"g": [[[round(p_[0], 5), round(p_[1], 5)] for p_ in _simpl(g_)] for g_ in gg], "j": sj,
+                 "h": [round(100 * a / n) if n >= 12 else None for a, n in zip(h_, _tsn)]})
+_p = os.path.join(DATA, "strasse-typisch.json")
+with open(_p + ".tmp", "w", encoding="utf-8") as f:
+    json.dump({"built": out["built"], "traffic_last": out["traffic_last"], "zellen": [list(c) for c in _tc], "snaps": _tsn,
+               "holidays": out["holidays"], "school": out["school"], "abschnitte": _typ}, f, ensure_ascii=False, separators=(",", ":"))
+os.replace(_p + ".tmp", _p)
+
 print(f"heatmap.json: {sum(snaps)} Stau-Abfragen, {len(traffic_out)} Stau-Abschnitte, {len(bus_out)} Bus-Abschnitte, "
       f"{sum(n for _, n in bus_tot)} Bus-Messungen, {len(park_out)} Parkhäuser, Wetter: {out['wxcount']}, Rad: {'ja' if bike else 'nein'}")
 

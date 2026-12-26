@@ -324,6 +324,8 @@ $('unf').hidden=v!=='unf';$('kfz').hidden=v!=='kfz';
    ans(diff?`${ctx()}Bei ${BEI[CMP]} nimmt der Stau am stärksten zu ${wo}${art}: <b>${fmt(best.v*100)} Prozentpunkte</b> mehr der Zeit dicht oder gestaut als bei trockenem Wetter.`
     :`${ctx()}Am häufigsten dicht oder gestaut ist ein Abschnitt ${wo}${art}: <b>${fmt(best.v*100)} % der Zeit</b>, also ${von10(best.v*100)} Stunden. Rote Linien = oft Stau.`);
    $('answer').querySelector('.go').onclick=e=>{e.preventDefault();map.fitBounds(L.latLngBounds(best.s.g.flat()),{maxZoom:16,padding:[40,40]})}}
+  // Liefert die Stadt keine Verkehrslage mehr, ehrlich sagen, bis wann gemessen wurde
+  if(D.traffic_last&&Date.now()-Date.parse(D.traffic_last)>6*3600e3)$('answer').insertAdjacentHTML('beforeend',`<span style="display:block;margin-top:6px;font-size:13px;opacity:.8">Die Stadt Hamburg liefert seit ${new Date(D.traffic_last).toLocaleDateString('de-DE',{day:'numeric',month:'long'})} keine Verkehrslage. Diese Werte stammen aus unseren Messungen bis dahin.</span>`);
   $('scale').innerHTML=diff?`<span>bei ${BEI[CMP]} besser</span><i style="background:linear-gradient(90deg,#2f7fd8,#9aa3ad,#e4002b)"></i><span>schlechter</span>`:`<span>selten</span><i style="background:linear-gradient(90deg,${HEAT.join(',')})"></i><span>60 %+ der Zeit dicht</span>`;
  }else{
   $('topLab').hidden=false;$('topLab').textContent=diff?`Hier ${CMP==='schnee'?'bremsen':'bremst'} ${BEI[CMP]} die Busse am meisten (pro Abschnitt)`:'Die langsamsten Abschnitte (von Halt zu Halt)';

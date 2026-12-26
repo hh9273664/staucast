@@ -52,6 +52,9 @@ jobs:
       - name: Abgeschlossene Tage packen
         run: python pflege.py
 
+      - name: Linienverläufe der Städte (je Lauf einige Städte, jede etwa einmal am Tag)
+        run: timeout 4m python linienverlauf.py || echo "Linienverläufe unvollständig, der nächste Lauf macht weiter"
+
       - name: Wach bleiben (GitHub schaltet geplante Läufe sonst nach 60 Tagen ohne Änderung ab)
         if: github.event_name == 'schedule'
         env:
@@ -127,7 +130,7 @@ jobs:
       - name: Datenstand sichern
         run: |
           cd data
-          printf 'heatmap.json\njetzt.json\numschwung.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
+          printf 'heatmap.json\njetzt.json\numschwung.json\nstrasse-typisch.json\n*.tmp\ncollector.log\nunfall/\n' > .gitignore
           git checkout -q --orphan "stand-${{ github.run_id }}"
           git add -A
           git commit -q -m "Datenstand $(date -u +%Y-%m-%dT%H:%MZ)"
@@ -147,6 +150,8 @@ jobs:
           [ -d data/unfall-staedte ] && cp -r data/unfall-staedte _site/data/ || true
           [ -f data/jetzt.json ] && cp data/jetzt.json _site/data/ || true
           [ -f data/umschwung.json ] && cp data/umschwung.json _site/data/ || true
+          [ -f data/strasse-typisch.json ] && cp data/strasse-typisch.json _site/data/ || true
+          [ -d data/verlauf ] && cp -r data/verlauf _site/data/ || true
           [ -f data/bahn.json ] && cp data/bahn.json _site/data/ || true
           # Stadtseiten (/stadt/<name>/) aus der Bahn-Auswertung, dazu Einträge in der Sitemap
           [ -f data/bahn.json ] && python stadt.py _site || echo "Stadtseiten übersprungen"
