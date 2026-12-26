@@ -26,12 +26,14 @@ OUT = os.path.join(HERE, "data", "verlauf")
 HM = "https://motis.staucast.de/daten/heatmap/"
 TR = "https://motis.staucast.de/api/v1/map/trips"
 PLAN = "https://motis.staucast.de/api/v2/plan"
+STOPS = "https://motis.staucast.de/api/v1/map/stops"
 # Wegsuche auf OpenStreetMap je Art (dieselben Profile nutzt MOTIS für berechnete Linienverläufe)
 PROFIL = {"Bus": "DEBUG_BUS_ROUTE", "Fähre": "DEBUG_FERRY_ROUTE", "Regionalzug": "DEBUG_RAILWAY_ROUTE",
           "S-Bahn": "DEBUG_RAILWAY_ROUTE", "U-Bahn": "DEBUG_RAILWAY_ROUTE", "Straßenbahn": "DEBUG_RAILWAY_ROUTE"}
 NACH = 75            # Sekunden je Lauf für das Nachformen
 NEU_VERSUCH = 7      # Tage, bis ein Abschnitt ohne gefundenen Weg wieder versucht wird
-MIN_GERADE = 600     # kürzere gerade Abschnitte fallen auf der Karte nicht auf
+MIN_GERADE = 300     # kürzere gerade Abschnitte fallen auf der Karte nicht auf
+WEG_VERSION = 3      # bei Änderungen an der Wegsuche erhöhen: alle Fehlversuche werden dann neu versucht
 UA = {"User-Agent": "staucast-verlauf/1.0 (+https://staucast.de)"}
 TZ = ZoneInfo("Europe/Berlin")
 BUDGET = 90          # Sekunden je Lauf
@@ -123,8 +125,9 @@ def laenge(g):
 
 
 def gerade(g, tol=30):
-    """Nur von Halt zu Halt gezogen (kein echter Verlauf)? Kein Punkt weicht mehr als tol Meter von der Geraden ab."""
-    if len(g) <= 2:
+    """Nur von Halt zu Halt gezogen (kein echter Verlauf)? Kein Punkt weicht mehr als tol Meter von der Geraden ab,
+    oder nur wenige Punkte, im Schnitt über 800 m auseinander (Fahrplan ohne echten Verlauf)."""
+    if len(g) <= 2 or (len(g) - 1) * 800 < laenge(g):
         return True
     k = 111320 * math.cos(math.radians(g[0][0]))
     (y1, x1), (y2, x2) = g[0], g[-1]
@@ -142,27 +145,75 @@ def passt(g, art):
     """Nachgeformter Weg nicht viel länger als die Luftlinie? Sonst ist es wohl ein Umweg, den die Linie nicht fährt."""
     luft, L = m(g[0], g[-1]), laenge(g)
     if art == "Bus":
-        return luft * 0.97 <= L <= 2.0 * luft + 500
+        return luft * 0.97 <= L <= 2.0 * luft + min(500, luft)
     return luft * 0.97 <= L <= 1.7 * luft + 800
 
 
-def weg(p0, p1, art):
-    """Weg von Halt zu Halt über die Wegsuche des eigenen Servers, None wenn keiner passt."""
+def weg1(p0, p1, art):
+    """Ein Weg von p0 nach p1 (ohne die beiden Punkte selbst), None wenn der Server keinen findet.
+    Die Wegsuche auf Gleisen zählt 1 Sekunde je Meter: mit der Höchstzeit des Servers (meist 6 Stunden,
+    der Server kürzt größere Werte) reicht sie etwa 21 km weit."""
     q = urllib.parse.urlencode({"fromPlace": f"{p0[0]},{p0[1]}", "toPlace": f"{p1[0]},{p1[1]}",
-                                "directModes": PROFIL[art], "transitModes": "", "maxDirectTime": 7200})
-    d = get(f"{PLAN}?{q}", 40)
+                                "directModes": PROFIL[art], "transitModes": "", "maxDirectTime": 60000})
+    d = get(f"{PLAN}?{q}", 60)
     for it in d.get("direct") or []:
         g = []
         for leg in it.get("legs") or []:
             lg = leg.get("legGeometry") or {}
             if lg.get("points"):
                 g += decode(lg["points"], lg.get("precision", 6))
-        if len(g) < 2 or m(g[0], p0) > 500 or m(g[-1], p1) > 500:
-            continue
-        g = [tuple(p0)] + g + [tuple(p1)]
-        if passt(g, art):
+        if len(g) >= 2 and m(g[0], p0) <= 500 and m(g[-1], p1) <= 500:
             return g
     return None
+
+
+def bahnhoefe(p0, p1):
+    """Bahnhöfe im Gebiet zwischen p0 und p1 (für lange Abschnitte, die in Etappen gesucht werden)."""
+    pad = .03
+    q = urllib.parse.urlencode({"min": f"{min(p0[0], p1[0]) - pad},{min(p0[1], p1[1]) - pad * 1.5}",
+                                "max": f"{max(p0[0], p1[0]) + pad},{max(p0[1], p1[1]) + pad * 1.5}", "modes": "RAIL"})
+    return [(x["lat"], x["lon"]) for x in get(f"{STOPS}?{q}", 60) if x.get("lat") is not None]
+
+
+ETAPPE = 17000       # Meter Luftlinie je Etappe, damit die Wegsuche auf Gleisen sicher ankommt
+
+
+def weg(p0, p1, art):
+    """Weg von Halt zu Halt über die Wegsuche des eigenen Servers, None wenn keiner passt.
+    Lange Bahnabschnitte (Express-Züge ohne Halt dazwischen) werden über Bahnhöfe dazwischen in Etappen gesucht."""
+    p0, p1 = tuple(p0), tuple(p1)
+    luft = m(p0, p1)
+    g = weg1(p0, p1, art) if art == "Bus" or luft <= ETAPPE * 1.15 else None
+    if g is None and art != "Bus" and luft > ETAPPE:
+        k = 111320 * math.cos(math.radians(p0[0]))
+        dx, dy = (p1[1] - p0[1]) * k, (p1[0] - p0[0]) * 111320
+        def t(s):  # Fortschritt von p0 (0) nach p1 (1)
+            return ((s[1] - p0[1]) * k * dx + (s[0] - p0[0]) * 111320 * dy) / (dx * dx + dy * dy)
+        try:
+            st = [s for s in bahnhoefe(p0, p1) if m(p0, s) + m(s, p1) <= 1.25 * luft and 0.02 < t(s) < 0.98]
+        except Exception:
+            st = []
+        g, cur, anfragen = [], p0, 0
+        while g is not None:
+            if m(cur, p1) <= ETAPPE:
+                ziel = [p1]
+            else:  # die Bahnhöfe, die am weitesten voran liegen und noch in einer Etappe erreichbar sind
+                ziel = sorted((s for s in st if t(s) > t(cur) + 0.02 and m(cur, s) <= ETAPPE), key=t, reverse=True)[:3]
+            for z in ziel:
+                anfragen += 1
+                h = weg1(cur, z, art) if anfragen <= 10 else None
+                if h:
+                    g += h
+                    cur = z
+                    break
+            else:
+                g = None
+            if cur == p1:
+                break
+    if not g:
+        return None
+    g = [p0] + g + [p1]
+    return g if passt(g, art) else None
 
 
 def staedte():
@@ -288,7 +339,9 @@ def stadt(slug):
     print(f"{slug}: {treffer} von {len(ab)} Abschnitten mit Verlauf, {sum(len(x) for x in kand.values())} Fahrten-Abschnitte geladen, "
           f"{len(offen)} gerade zum Nachformen")
     return {"stand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "n": len(ab), "treffer": treffer, "v": v,
-            "offen": offen, "versucht": {k: t for k, t in (altd.get("versucht") or {}).items() if k in offen}}
+            "offen": offen, "wegversion": WEG_VERSION,
+            "versucht": {k: t for k, t in (altd.get("versucht") or {}).items()
+                         if k in offen and altd.get("wegversion") == WEG_VERSION}}
 
 
 def nachformen(budget=NACH):
@@ -304,6 +357,8 @@ def nachformen(budget=NACH):
             d = json.load(open(p, encoding="utf-8"))
         except Exception:
             continue
+        if d.get("wegversion") != WEG_VERSION:
+            d["versucht"], d["wegversion"] = {}, WEG_VERSION
         vers = d.setdefault("versucht", {})
         def faellig(k):
             try:
@@ -364,7 +419,7 @@ def main():
     def stand(s):
         try:
             d = json.load(open(os.path.join(OUT, s + ".json"), encoding="utf-8"))
-            if "offen" not in d and d.get("n"):  # noch ohne Liste der geraden Abschnitte: gleich neu holen
+            if d.get("wegversion") != WEG_VERSION and d.get("n"):  # mit älterer Wegsuche geholt: gleich neu holen
                 return 0
             return dt.datetime.fromisoformat(d["stand"]).timestamp()
         except Exception:
