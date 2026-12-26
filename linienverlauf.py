@@ -349,7 +349,12 @@ def nachformen(budget=NACH):
     from concurrent.futures import ThreadPoolExecutor
     t0, heute = time.time(), dt.date.today()
     gesamt = ok = fehler = 0
-    for s in staedte():
+    def zuletzt(s):  # reihum: die Stadt, die am längsten nicht dran war, zuerst
+        try:
+            return json.load(open(os.path.join(OUT, s + ".json"), encoding="utf-8")).get("nf", "")
+        except Exception:
+            return "~"
+    for s in sorted(staedte(), key=zuletzt):
         if time.time() - t0 > budget:
             break
         p = os.path.join(OUT, s + ".json")
@@ -365,9 +370,12 @@ def nachformen(budget=NACH):
                 return (heute - dt.date.fromisoformat(vers[k])).days >= NEU_VERSUCH
             except Exception:
                 return True
-        todo = [(k, q) for k, qs in (d.get("offen") or {}).items() if faellig(k) for q in qs]
+        # die längsten zuerst: lange gerade Striche fallen am meisten auf
+        todo = sorted(((k, q) for k, qs in (d.get("offen") or {}).items() if faellig(k) for q in qs),
+                      key=lambda kq: -m((kq[1][0], kq[1][1]), (kq[1][2], kq[1][3])))
         if not todo:
             continue
+        d["nf"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         fertig, n = set(), 0
         def eins(kq):
             k, q = kq
