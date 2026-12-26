@@ -74,6 +74,7 @@
 <div class="kacheln">
 ${k('/wetter/', '❄️', 'Bei Schnee und Sturm', 'So viel später sind Bahn und Bus, je Stadt')}
 ${k('/unfaelle/', '🚑', 'Unfälle bei Glätte', '10 Jahre Unfallatlas nach Straßenzustand')}
+${k('/stau/', '🚗', 'Stau in deiner Stadt', 'Staus und Stauzeiten rund um 40 Städte')}
 ${k('/autobahn/', '🛣️', 'Autobahnen', 'Staus und Baustellen je Autobahn')}
 ${k('/baustellen/', '🚧', 'Baustellen in Städten', 'Sperrungen heute')}
 ${k('/linie/', '🚌', 'Hamburger Linien', 'Pünktlichkeit jeder Linie')}

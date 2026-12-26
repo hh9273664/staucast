@@ -129,7 +129,7 @@ def footer(alle, jetzt=None):
     links = " · ".join(
         f'<a href="/stadt/{slug(s)}/"{" aria-current=page" if s == jetzt else ""}>{e(s)}</a>' for s in alle)
     return (f'<footer><h2>Andere Städte</h2><p class="staedte">{links}</p>'
-            '<p class="staedte"><a href="/autobahn/">Stau auf Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · <a href="/linie/">Hamburger Linien</a></p>'
+            f'<p class="staedte">{f"<a href=/stau/{slug(jetzt)}/>Stau rund um {e(jetzt)}</a> · " if jetzt else ""}<a href="/stau/">Stau in Städten</a> · <a href="/autobahn/">Stau auf Autobahnen</a> · <a href="/baustellen/">Baustellen in Städten</a> · <a href="/linie/">Hamburger Linien</a></p>'
             '<p class="mute">Statistik nur mit deiner Einwilligung. <a href="/impressum.html">Impressum</a> · '
             '<a href="/datenschutz.html">Datenschutz</a></p></footer>')
 
@@ -168,7 +168,7 @@ def seite(stadt, info, d, alle):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Zugverspätungen {e(stadt)} live: Abfahrten {e(stopname)} und Wetter | Staucast</title>
+<title>Zugverspätungen {e(stadt)} live: Abfahrten {e(stopname)} | Staucast</title>
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{url}">
 <meta name="theme-color" content="#0e1116">

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Verspätung und Wetter: Wie pünktlich sind Bus, Bahn und Autobahn bei Regen, Schnee und Hitze? | Staucast</title>
-<meta name="description" content="Wie viel später kommen Busse, Bahnen und Züge bei Regen, Schnee, Sturm und Hitze, und wie viel mehr Stau gibt es auf der Autobahn? Laufend gemessen in 40 Städten, mit Wettervorhersage für die nächsten Stunden.">
+<title>Stau und Verspätungen aktuell: Autobahn, Bahn und Bus | Staucast</title>
+<meta name="description" content="Wo ist gerade Stau, welche Busse und Züge sind zu spät, und wie stark bremst das Wetter? Staus auf allen Autobahnen und rund um 40 Städte, Verspätungen und Wetter, alle 5 Minuten aktuell.">
 <link rel="canonical" href="https://staucast.de/">
 <meta name="theme-color" content="#0e1116">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,14 +12,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Staucast">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="Verspätung und Wetter: Wie stark bremst Regen Bus, Bahn und Auto?">
+<meta property="og:title" content="Stau und Verspätungen aktuell: Wie stark bremst das Wetter?">
 <meta property="og:description" content="Laufend gemessen in 40 Städten: Verspätungen und Stau bei Regen, Schnee, Sturm und Hitze.">
 <meta property="og:url" content="https://staucast.de/">
 <meta property="og:image" content="https://staucast.de/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://staucast.de/#website","url":"https://staucast.de/","name":"Staucast","inLanguage":"de"},{"@type":"WebPage","url":"https://staucast.de/","name":"Verspätung und Wetter","isPartOf":{"@id":"https://staucast.de/#website"},"inLanguage":"de"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://staucast.de/#website","url":"https://staucast.de/","name":"Staucast","inLanguage":"de"},{"@type":"WebPage","url":"https://staucast.de/","name":"Stau und Verspätungen aktuell","isPartOf":{"@id":"https://staucast.de/#website"},"inLanguage":"de"}]}</script>
 <script>{const l=new URLSearchParams(location.search).get('linie');if(l)location.replace('karte.html'+location.search)}</script>
 <script src="modus.js"></script>
 <link rel="stylesheet" href="vendor/fonts/archivo.css">
@@ -35,6 +35,7 @@ main{max-width:860px;position:relative;z-index:1}
 .glas,.jetzt,.karte,.stunden div,.satz{background:light-dark(rgba(255,255,255,.62),rgba(14,17,22,.56));-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2)}
 .glas{border:1px solid var(--line);border-radius:14px;padding:4px 18px 12px;margin:0 0 14px}
 .glas h2{margin-top:14px}
+.links h3{font-size:14px;margin:12px 0 4px}.links p{margin:0 0 6px;line-height:1.9}.links p a{display:inline-block;margin-right:10px;white-space:nowrap}.links summary{font-weight:700;font-size:14px;margin:12px 0 6px;cursor:pointer}
 .karte{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .satz{border-radius:0 12px 12px 0;padding:10px 14px}
 .bgq{position:fixed;right:6px;bottom:4px;z-index:1;font-size:11px;color:var(--mute)}
@@ -79,7 +80,7 @@ h2{margin-top:30px}
 <div id="bg" aria-hidden="true"></div>
 <div class="glas">
 <nav class="pnav" aria-label="Seiten"><a href="./" aria-current="page">Start</a><a href="karte.html">Live-Karte</a><a href="heatmap.html">Heatmap</a><a href="bahn.html">Züge</a><a href="rangliste.html">Rangliste</a><a href="route.html">Route</a></nav>
-<h1><img class="logo" src="icon.svg" alt="" width="26" height="26" style="vertical-align:-3px;margin-right:8px">Wie stark bremst das Wetter Bus, Bahn und Auto?</h1>
+<h1><img class="logo" src="icon.svg" alt="" width="26" height="26" style="vertical-align:-3px;margin-right:8px">Stau und Verspätungen: Wie stark bremst das Wetter?</h1>
 <p class="lead">Staucast misst laufend, wie viele Busse, Bahnen und Züge zu spät sind und wo es auf der Autobahn staut, und vergleicht das mit dem Wetter.</p>
 
 <div class="ort"><label for="ort">Ort:</label><select id="ort"></select><button type="button" id="hier">📍 In meiner Nähe</button></div>
@@ -96,6 +97,12 @@ h2{margin-top:30px}
 <p id="ausblick"></p>
 
 <div class="cta"><a href="route.html">Meine Strecke mit Wetter prüfen</a><a class="zwei" href="karte.html">Live-Karte</a></div></section>
+
+<section class="glas links" id="finden"><h2>Stau und Verspätungen in deiner Nähe</h2>
+<h3>Stau aktuell rund um deine Stadt</h3><p><a href="stau/augsburg/">Augsburg</a> <a href="stau/berlin/">Berlin</a> <a href="stau/bremen/">Bremen</a> <a href="stau/cottbus/">Cottbus</a> <a href="stau/dortmund/">Dortmund</a> <a href="stau/dresden/">Dresden</a> <a href="stau/duesseldorf/">Düsseldorf</a> <a href="stau/erfurt/">Erfurt</a> <a href="stau/flensburg/">Flensburg</a> <a href="stau/frankfurt/">Frankfurt</a> <a href="stau/freiburg/">Freiburg</a> <a href="stau/fulda/">Fulda</a> <a href="stau/greifswald/">Greifswald</a> <a href="stau/goettingen/">Göttingen</a> <a href="stau/halle-saale/">Halle (Saale)</a> <a href="stau/hamburg/">Hamburg</a> <a href="stau/hannover/">Hannover</a> <a href="stau/hof/">Hof</a> <a href="stau/kassel/">Kassel</a> <a href="stau/kempten/">Kempten</a> <a href="stau/kiel/">Kiel</a> <a href="stau/koblenz/">Koblenz</a> <a href="stau/koeln/">Köln</a> <a href="stau/leipzig/">Leipzig</a> <a href="stau/magdeburg/">Magdeburg</a> <a href="stau/mannheim/">Mannheim</a> <a href="stau/muenchen/">München</a> <a href="stau/muenster/">Münster</a> <a href="stau/nuernberg/">Nürnberg</a> <a href="stau/oldenburg/">Oldenburg</a> <a href="stau/osnabrueck/">Osnabrück</a> <a href="stau/passau/">Passau</a> <a href="stau/regensburg/">Regensburg</a> <a href="stau/rostock/">Rostock</a> <a href="stau/saarbruecken/">Saarbrücken</a> <a href="stau/schwerin/">Schwerin</a> <a href="stau/stuttgart/">Stuttgart</a> <a href="stau/trier/">Trier</a> <a href="stau/ulm/">Ulm</a> <a href="stau/wuerzburg/">Würzburg</a> <a href="stau/">alle</a></p>
+<h3>Stau je Autobahn</h3><p><a href="autobahn/a1/">A1</a> <a href="autobahn/a2/">A2</a> <a href="autobahn/a3/">A3</a> <a href="autobahn/a4/">A4</a> <a href="autobahn/a5/">A5</a> <a href="autobahn/a6/">A6</a> <a href="autobahn/a7/">A7</a> <a href="autobahn/a8/">A8</a> <a href="autobahn/a9/">A9</a> <a href="autobahn/a10/">A10</a> <a href="autobahn/a24/">A24</a> <a href="autobahn/a40/">A40</a> <a href="autobahn/a45/">A45</a> <a href="autobahn/a61/">A61</a> <a href="autobahn/a81/">A81</a> <a href="autobahn/a99/">A99</a> <a href="autobahn/a100/">A100</a> <a href="autobahn/">alle Autobahnen</a></p>
+<details><summary>Zugverspätungen je Stadt</summary><p><a href="stadt/augsburg/">Augsburg</a> <a href="stadt/berlin/">Berlin</a> <a href="stadt/bremen/">Bremen</a> <a href="stadt/cottbus/">Cottbus</a> <a href="stadt/dortmund/">Dortmund</a> <a href="stadt/dresden/">Dresden</a> <a href="stadt/duesseldorf/">Düsseldorf</a> <a href="stadt/erfurt/">Erfurt</a> <a href="stadt/flensburg/">Flensburg</a> <a href="stadt/frankfurt/">Frankfurt</a> <a href="stadt/freiburg/">Freiburg</a> <a href="stadt/fulda/">Fulda</a> <a href="stadt/greifswald/">Greifswald</a> <a href="stadt/goettingen/">Göttingen</a> <a href="stadt/halle-saale/">Halle (Saale)</a> <a href="stadt/hamburg/">Hamburg</a> <a href="stadt/hannover/">Hannover</a> <a href="stadt/hof/">Hof</a> <a href="stadt/kassel/">Kassel</a> <a href="stadt/kempten/">Kempten</a> <a href="stadt/kiel/">Kiel</a> <a href="stadt/koblenz/">Koblenz</a> <a href="stadt/koeln/">Köln</a> <a href="stadt/leipzig/">Leipzig</a> <a href="stadt/magdeburg/">Magdeburg</a> <a href="stadt/mannheim/">Mannheim</a> <a href="stadt/muenchen/">München</a> <a href="stadt/muenster/">Münster</a> <a href="stadt/nuernberg/">Nürnberg</a> <a href="stadt/oldenburg/">Oldenburg</a> <a href="stadt/osnabrueck/">Osnabrück</a> <a href="stadt/passau/">Passau</a> <a href="stadt/regensburg/">Regensburg</a> <a href="stadt/rostock/">Rostock</a> <a href="stadt/saarbruecken/">Saarbrücken</a> <a href="stadt/schwerin/">Schwerin</a> <a href="stadt/stuttgart/">Stuttgart</a> <a href="stadt/trier/">Trier</a> <a href="stadt/ulm/">Ulm</a> <a href="stadt/wuerzburg/">Würzburg</a></p></details>
+<p><a href="baustellen/">Baustellen in Städten</a> · <a href="linie/">Hamburger Linien: U-Bahn, S-Bahn, Bus</a> · <a href="wetter/">Verspätungen bei Schnee und Sturm</a> · <a href="unfaelle/">Unfälle bei Glätte</a></p></section>
 
 <div class="glas"><p class="mute" id="quellen">So wird gemessen: Bus, Straßenbahn, U- und S-Bahn alle 5 Minuten aus Fahrplan und Echtzeit (DELFI über den eigenen Server), „zu spät“ heißt 3 Minuten oder mehr. Züge der Deutschen Bahn an allen Halten seit Juli 2024 (Timetables-API, Archiv von piebro/deutsche-bahn-data, CC BY 4.0), „zu spät“ heißt 6 Minuten oder mehr. Autobahn-Staus alle 5 Minuten von der Autobahn GmbH des Bundes. Wetter vom Deutschen Wetterdienst über Bright Sky. Wo noch zu wenig Stunden mit einem Wetter gemessen sind, steht „noch zu wenig Daten“.</p>
 <p class="mute">Statistik nur mit deiner Einwilligung. <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="stadt/">Städte</a> · <a href="autobahn/">Autobahnen</a> · <a href="baustellen/">Baustellen</a> · <a href="linie/">Linien</a> · <a href="wetter/">Bei Schnee und Sturm</a> · <a href="unfaelle/">Unfälle</a></p></div>
