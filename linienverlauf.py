@@ -5,9 +5,13 @@ Der eigene Server liefert je Stadt die Abschnitte von Halt zu Halt nur mit den b
 MOTIS-Server, welchen Weg Busse und Bahnen zwischen den Halten fahren (map/trips, Fahrplan mit Linienverlauf),
 und speichert je Stadt den Verlauf jedes Abschnitts:
 
-  data/verlauf/<stadt>.json   {"stand", "n", "treffer", "v": {"Halt A|Halt B|Art": [[lat, lon, polyline], ...]}}
+  data/verlauf/<stadt>.json   {"stand", "n", "treffer", "v": {"Halt A|Halt B|Art": [[lat, lon, polyline], ...]},
+                               "offen": {...}, "versucht": {...}}
 
 lat/lon ist die erste Haltestelle (falls es dieselben Namen mehrmals gibt), polyline im Google-Format (5 Stellen).
+Viele Züge (und manche Busse) haben im Fahrplan keinen Linienverlauf, MOTIS liefert dann eine gerade Linie von
+Halt zu Halt. Solche Abschnitte ("offen") formt nachformen() über die Wegsuche des eigenen Servers nach:
+Bahnen entlang der Gleise, Busse entlang der Straßen (OpenStreetMap). Ein solcher Verlauf trägt als viertes Feld "w".
 Je Lauf werden nur wenige Städte geholt (die ältesten zuerst), jede etwa einmal am Tag. Ein Verlauf, der
 einmal gefunden wurde, bleibt, auch wenn die Linie bei der nächsten Abfrage gerade nicht fährt.
 
@@ -21,6 +25,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "data", "verlauf")
 HM = "https://motis.staucast.de/daten/heatmap/"
 TR = "https://motis.staucast.de/api/v1/map/trips"
+PLAN = "https://motis.staucast.de/api/v2/plan"
+# Wegsuche auf OpenStreetMap je Art (dieselben Profile nutzt MOTIS für berechnete Linienverläufe)
+PROFIL = {"Bus": "DEBUG_BUS_ROUTE", "Fähre": "DEBUG_FERRY_ROUTE", "Regionalzug": "DEBUG_RAILWAY_ROUTE",
+          "S-Bahn": "DEBUG_RAILWAY_ROUTE", "U-Bahn": "DEBUG_RAILWAY_ROUTE", "Straßenbahn": "DEBUG_RAILWAY_ROUTE"}
+NACH = 75            # Sekunden je Lauf für das Nachformen
+NEU_VERSUCH = 7      # Tage, bis ein Abschnitt ohne gefundenen Weg wieder versucht wird
+MIN_GERADE = 600     # kürzere gerade Abschnitte fallen auf der Karte nicht auf
 UA = {"User-Agent": "staucast-verlauf/1.0 (+https://staucast.de)"}
 TZ = ZoneInfo("Europe/Berlin")
 BUDGET = 90          # Sekunden je Lauf
@@ -39,7 +50,8 @@ def get(url, timeout=120):
         return json.load(r)
 
 
-def decode(s):
+def decode(s, prec=5):
+    f = 10 ** prec
     i = lat = lng = 0
     out = []
     while i < len(s):
@@ -57,7 +69,7 @@ def decode(s):
                 lng += v
             else:
                 lat += v
-        out.append((lat / 1e5, lng / 1e5))
+        out.append((lat / f, lng / f))
     return out
 
 
@@ -108,6 +120,42 @@ def m(a, b):
 
 def laenge(g):
     return sum(m(g[i], g[i + 1]) for i in range(len(g) - 1))
+
+
+def gerade(g, tol=30):
+    """Nur von Halt zu Halt gezogen (kein echter Verlauf)? Kein Punkt weicht mehr als tol Meter von der Geraden ab."""
+    if len(g) <= 2:
+        return True
+    k = 111320 * math.cos(math.radians(g[0][0]))
+    (y1, x1), (y2, x2) = g[0], g[-1]
+    dx, dy = (x2 - x1) * k, (y2 - y1) * 111320
+    L2 = dx * dx + dy * dy
+    for la, lo in g[1:-1]:
+        px, py = (lo - x1) * k, (la - y1) * 111320
+        t = max(0.0, min(1.0, (px * dx + py * dy) / L2)) if L2 else 0.0
+        if math.hypot(px - t * dx, py - t * dy) > tol:
+            return False
+    return True
+
+
+def weg(p0, p1, art):
+    """Weg von Halt zu Halt über die Wegsuche des eigenen Servers, None wenn keiner passt."""
+    q = urllib.parse.urlencode({"fromPlace": f"{p0[0]},{p0[1]}", "toPlace": f"{p1[0]},{p1[1]}",
+                                "directModes": PROFIL[art], "transitModes": "", "maxDirectTime": 7200})
+    d = get(f"{PLAN}?{q}", 40)
+    luft = m(p0, p1)
+    for it in d.get("direct") or []:
+        g = []
+        for leg in it.get("legs") or []:
+            lg = leg.get("legGeometry") or {}
+            if lg.get("points"):
+                g += decode(lg["points"], lg.get("precision", 6))
+        if len(g) < 2 or m(g[0], p0) > 500 or m(g[-1], p1) > 500:
+            continue
+        g = [tuple(p0)] + g + [tuple(p1)]
+        if luft * 0.97 <= laenge(g) <= 2.2 * luft + 1500:  # sonst ein Umweg, der nicht zur Linie passt
+            return g
+    return None
 
 
 def staedte():
@@ -174,10 +222,16 @@ def stadt(slug):
                 continue
             kand.setdefault((fr["name"], to["name"]), {})[pl] = (s.get("mode"), (fr.get("lat"), fr.get("lon")), (to.get("lat"), to.get("lon")))
     try:
-        alt = json.load(open(os.path.join(OUT, slug + ".json"), encoding="utf-8")).get("v", {})
+        altd = json.load(open(os.path.join(OUT, slug + ".json"), encoding="utf-8"))
     except Exception:
-        alt = {}
-    v, treffer = {}, 0
+        altd = {}
+    alt = altd.get("v", {})
+    v, treffer, offen = {}, 0, {}
+    def nachgeformt(key, p0):
+        return next((c for c in alt.get(key, []) if len(c) > 3 and m(p0, (c[0], c[1])) < 30), None)
+    def merke(key, p0, p1, art):
+        if art in PROFIL and m(p0, p1) >= MIN_GERADE:
+            offen.setdefault(key, []).append([round(p0[0], 5), round(p0[1], 5), round(p1[0], 5), round(p1[1], 5)])
     for x in ab:
         a, b, art = x.get("a"), x.get("b"), x.get("art") or ""
         p0, p1 = x["g"][0], x["g"][-1]
@@ -192,12 +246,19 @@ def stadt(slug):
             g = decode(pl)
             if len(g) < 2:
                 continue
-            gerade = m(g[0], g[-1])
-            if laenge(g) > 4 * gerade + 600:  # Umweg, der nicht zu diesem Abschnitt passt
+            luft = m(g[0], g[-1])
+            if laenge(g) > 4 * luft + 600:  # Umweg, der nicht zu diesem Abschnitt passt
                 continue
             score = d0 + d1 + (0 if mode in ART.get(art, ()) else 400)
             if best is None or score < best[0]:
                 best = (score, g)
+        if best and gerade(best[1]):  # nur die gerade Linie aus dem Fahrplan: nachgeformten Verlauf behalten
+            c = nachgeformt(key, p0)
+            if c:
+                v.setdefault(key, []).append(c)
+                treffer += 1
+                continue
+            merke(key, p0, p1, art)
         if best:
             treffer += 1
             e = [round(p0[0], 5), round(p0[1], 5), encode(simpl(best[1]))]
@@ -211,14 +272,86 @@ def stadt(slug):
                     if c not in liste:
                         liste.append(c)
                     treffer += 1
+                    if len(c) <= 3 and gerade(decode(c[2])):
+                        merke(key, p0, p1, art)
                     break
-    print(f"{slug}: {treffer} von {len(ab)} Abschnitten mit Verlauf, {sum(len(x) for x in kand.values())} Fahrten-Abschnitte geladen")
-    return {"stand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "n": len(ab), "treffer": treffer, "v": v}
+            else:
+                merke(key, p0, p1, art)
+    print(f"{slug}: {treffer} von {len(ab)} Abschnitten mit Verlauf, {sum(len(x) for x in kand.values())} Fahrten-Abschnitte geladen, "
+          f"{len(offen)} gerade zum Nachformen")
+    return {"stand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), "n": len(ab), "treffer": treffer, "v": v,
+            "offen": offen, "versucht": {k: t for k, t in (altd.get("versucht") or {}).items() if k in offen}}
+
+
+def nachformen(budget=NACH):
+    """Gerade Abschnitte aller Städte nachformen, bis das Zeitbudget aufgebraucht ist."""
+    from concurrent.futures import ThreadPoolExecutor
+    t0, heute = time.time(), dt.date.today()
+    gesamt = ok = fehler = 0
+    for s in staedte():
+        if time.time() - t0 > budget:
+            break
+        p = os.path.join(OUT, s + ".json")
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+        except Exception:
+            continue
+        vers = d.setdefault("versucht", {})
+        def faellig(k):
+            try:
+                return (heute - dt.date.fromisoformat(vers[k])).days >= NEU_VERSUCH
+            except Exception:
+                return True
+        todo = [(k, q) for k, qs in (d.get("offen") or {}).items() if faellig(k) for q in qs]
+        if not todo:
+            continue
+        fertig, n = set(), 0
+        def eins(kq):
+            k, q = kq
+            if time.time() - t0 > budget:
+                return kq, "zeit"
+            try:
+                return kq, weg((q[0], q[1]), (q[2], q[3]), k.rsplit("|", 1)[1])
+            except urllib.error.HTTPError as x:
+                return kq, RuntimeError(f"HTTP {x.code} {x.read()[:200]!r}")
+            except Exception as x:
+                return kq, x
+        with ThreadPoolExecutor(3) as ex:
+            for (k, q), g in ex.map(eins, todo):
+                if g == "zeit":
+                    continue
+                gesamt += 1
+                if isinstance(g, Exception):  # beim nächsten Lauf wieder versuchen
+                    fehler += 1
+                    if fehler <= 3:
+                        print(s, k, "Wegsuche:", g)
+                    continue
+                vers[k] = heute.isoformat()
+                if g is None:
+                    continue
+                ok += 1
+                n += 1
+                e = [q[0], q[1], encode(simpl(g)), "w"]
+                liste = [c for c in d["v"].get(k, []) if m((q[0], q[1]), (c[0], c[1])) >= 30]
+                if k not in d["v"]:
+                    d["treffer"] = d.get("treffer", 0) + 1
+                d["v"][k] = liste + [e]
+                fertig.add((k, tuple(q)))
+        for k in list(d.get("offen") or {}):
+            d["offen"][k] = [q for q in d["offen"][k] if (k, tuple(q)) not in fertig]
+            if not d["offen"][k]:
+                del d["offen"][k]
+                vers.pop(k, None)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(p + ".tmp", p)
+        print(f"{s}: {n} gerade Abschnitte nachgeformt, {sum(len(x) for x in d.get('offen', {}).values())} noch offen")
+    print(f"Nachformen: {ok} von {gesamt} Abschnitten in {round(time.time() - t0)} s, {fehler} Fehler")
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    nur = sys.argv[1:]
+    nur = [a for a in sys.argv[1:] if not a.startswith("--")]
     alle = staedte()
     def stand(s):
         try:
@@ -240,6 +373,8 @@ def main():
         os.replace(p + ".tmp", p)
     if not todo:
         print("Linienverläufe: alle Städte aktuell")
+    if not nur or "--nachformen" in sys.argv:
+        nachformen()
 
 
 if __name__ == "__main__":

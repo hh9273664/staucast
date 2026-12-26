@@ -13,7 +13,7 @@ Schreibt nach ./data/:
   parking-YYYY-MM-DD.jsonl   Parkhaus-Belegung (nur frische Meldungen, höchstens 20 min alt)
   parking.json               Stammdaten der Parkhäuser (Name, Ort, Plätze)
 """
-import json, os, re, sys, time, zlib, urllib.request, urllib.parse, datetime as dt
+import json, os, re, sys, time, zlib, urllib.error, urllib.request, urllib.parse, datetime as dt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -115,7 +115,16 @@ pairs = load_json("pairs.json", {})
 
 def spiegel_lage(now):
     """Verkehrslage vom eigenen Server (kompakt), in dieselbe Form wie die Antwort der Stadt gebracht."""
-    d = get(SPIEGEL + "verkehrslage.json", timeout=60)
+    try:
+        d = get(SPIEGEL + "verkehrslage.json", timeout=60)
+    except urllib.error.HTTPError as x:
+        if x.code != 404:
+            raise
+        try:  # warum fehlt die Datei? Der Server schreibt seinen Zustand in status.json
+            st = get(SPIEGEL + "status.json", timeout=30)
+            raise RuntimeError(f"keine Verkehrslage auf dem Server, letzter Lauf {st.get('lauf')}: {st.get('verkehrslage.json')}")
+        except urllib.error.HTTPError:
+            raise RuntimeError("Spiegel auf dem Server noch nicht eingerichtet (404)")
     alter = (now - dt.datetime.fromisoformat(d["stand"].replace("Z", "+00:00"))).total_seconds()
     if alter > 900:
         raise RuntimeError(f"Spiegel veraltet ({round(alter / 60)} min)")

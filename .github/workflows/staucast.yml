@@ -53,7 +53,7 @@ jobs:
         run: python pflege.py
 
       - name: Linienverläufe der Städte (je Lauf einige Städte, jede etwa einmal am Tag)
-        run: timeout 4m python linienverlauf.py || echo "Linienverläufe unvollständig, der nächste Lauf macht weiter"
+        run: timeout 5m python linienverlauf.py || echo "Linienverläufe unvollständig, der nächste Lauf macht weiter"
 
       - name: Wach bleiben (GitHub schaltet geplante Läufe sonst nach 60 Tagen ohne Änderung ab)
         if: github.event_name == 'schedule'
