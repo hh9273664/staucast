@@ -25,8 +25,10 @@ UA = {"User-Agent": "staucast-verlauf/1.0 (+https://staucast.de)"}
 TZ = ZoneInfo("Europe/Berlin")
 BUDGET = 90          # Sekunden je Lauf
 ALT = 20 * 3600      # eine Stadt höchstens etwa einmal am Tag neu holen
-# Zeitfenster (Ortszeit, nächster Werktag): zu diesen Zeiten fahren fast alle Linien
-FENSTER = [(7, 40), (12, 30), (16, 45), (20, 30)]
+# Zeitfenster (Ortszeit): an geraden Tagen Werktag, an ungeraden andere Uhrzeiten und ein Samstag.
+# Gefundene Verläufe bleiben, so kommen nach und nach auch Linien dazu, die selten fahren.
+FENSTER = [[(0, 7, 40), (0, 12, 30), (0, 16, 45), (0, 20, 30)],
+           [(0, 6, 10), (0, 9, 30), (0, 14, 0), (0, 18, 15), (0, 22, 40), (5, 11, 0)]]
 DAUER = 12           # Minuten je Fenster
 ART = {"Bus": {"BUS", "COACH"}, "U-Bahn": {"SUBWAY", "METRO"}, "S-Bahn": {"SUBURBAN"}, "Straßenbahn": {"TRAM"},
        "Regionalzug": {"REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "RAIL"}, "Fähre": {"FERRY"}}
@@ -114,11 +116,32 @@ def staedte():
 
 
 def fenster():
-    """Startzeiten am nächsten Werktag (Mo-Fr, nicht heute), in UTC."""
-    d = dt.datetime.now(TZ).date() + dt.timedelta(days=1)
-    while d.weekday() >= 5:
-        d += dt.timedelta(days=1)
-    return [dt.datetime(d.year, d.month, d.day, h, mi, tzinfo=TZ).astimezone(dt.timezone.utc) for h, mi in FENSTER]
+    """Startzeiten in UTC: am nächsten Werktag (Mo-Fr, nicht heute), bei Tag 5 am nächsten Samstag."""
+    heute = dt.datetime.now(TZ).date()
+    out = []
+    for tag, h, mi in FENSTER[heute.toordinal() % 2]:
+        d = heute + dt.timedelta(days=1)
+        while (d.weekday() >= 5) if tag == 0 else (d.weekday() != tag):
+            d += dt.timedelta(days=1)
+        out.append(dt.datetime(d.year, d.month, d.day, h, mi, tzinfo=TZ).astimezone(dt.timezone.utc))
+    return out
+
+
+def fahrten(box, t0, tiefe=0):
+    """map/trips; ist das Gebiet für den Server zu groß (HTTP 422), in vier Teile teilen."""
+    q = urllib.parse.urlencode({"zoom": 16, "min": f"{box[0]},{box[1]}", "max": f"{box[2]},{box[3]}",
+                                "startTime": t0.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                "endTime": (t0 + dt.timedelta(minutes=DAUER)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    try:
+        return get(f"{TR}?{q}")
+    except urllib.error.HTTPError as x:
+        if x.code != 422 or tiefe >= 2:
+            raise
+    mla, mlo = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    out = []
+    for b in ((box[0], box[1], mla, mlo), (box[0], mlo, mla, box[3]), (mla, box[1], box[2], mlo), (mla, mlo, box[2], box[3])):
+        out += fahrten(b, t0, tiefe + 1)
+    return out
 
 
 def stadt(slug):
@@ -140,11 +163,8 @@ def stadt(slug):
     # alle Fahrten-Abschnitte zwischen zwei Halten, je Namenspaar
     kand = {}
     for t0 in fenster():
-        q = urllib.parse.urlencode({"zoom": 16, "min": f"{box[0]},{box[1]}", "max": f"{box[2]},{box[3]}",
-                                    "startTime": t0.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                    "endTime": (t0 + dt.timedelta(minutes=DAUER)).strftime("%Y-%m-%dT%H:%M:%SZ")})
         try:
-            segs = get(f"{TR}?{q}")
+            segs = fahrten(box, t0)
         except Exception as x:
             print(slug, "Fahrten nicht geladen:", x)
             continue
