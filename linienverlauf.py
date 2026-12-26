@@ -138,12 +138,19 @@ def gerade(g, tol=30):
     return True
 
 
+def passt(g, art):
+    """Nachgeformter Weg nicht viel länger als die Luftlinie? Sonst ist es wohl ein Umweg, den die Linie nicht fährt."""
+    luft, L = m(g[0], g[-1]), laenge(g)
+    if art == "Bus":
+        return luft * 0.97 <= L <= 2.0 * luft + 500
+    return luft * 0.97 <= L <= 1.7 * luft + 800
+
+
 def weg(p0, p1, art):
     """Weg von Halt zu Halt über die Wegsuche des eigenen Servers, None wenn keiner passt."""
     q = urllib.parse.urlencode({"fromPlace": f"{p0[0]},{p0[1]}", "toPlace": f"{p1[0]},{p1[1]}",
                                 "directModes": PROFIL[art], "transitModes": "", "maxDirectTime": 7200})
     d = get(f"{PLAN}?{q}", 40)
-    luft = m(p0, p1)
     for it in d.get("direct") or []:
         g = []
         for leg in it.get("legs") or []:
@@ -153,7 +160,7 @@ def weg(p0, p1, art):
         if len(g) < 2 or m(g[0], p0) > 500 or m(g[-1], p1) > 500:
             continue
         g = [tuple(p0)] + g + [tuple(p1)]
-        if luft * 0.97 <= laenge(g) <= 2.2 * luft + 1500:  # sonst ein Umweg, der nicht zur Linie passt
+        if passt(g, art):
             return g
     return None
 
@@ -228,7 +235,8 @@ def stadt(slug):
     alt = altd.get("v", {})
     v, treffer, offen = {}, 0, {}
     def nachgeformt(key, p0):
-        return next((c for c in alt.get(key, []) if len(c) > 3 and m(p0, (c[0], c[1])) < 30), None)
+        return next((c for c in alt.get(key, []) if len(c) > 3 and m(p0, (c[0], c[1])) < 30
+                     and passt(decode(c[2]), key.rsplit("|", 1)[1])), None)
     def merke(key, p0, p1, art):
         if art in PROFIL and m(p0, p1) >= MIN_GERADE:
             offen.setdefault(key, []).append([round(p0[0], 5), round(p0[1], 5), round(p1[0], 5), round(p1[1], 5)])
