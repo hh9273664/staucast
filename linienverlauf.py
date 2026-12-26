@@ -356,6 +356,8 @@ def main():
     def stand(s):
         try:
             d = json.load(open(os.path.join(OUT, s + ".json"), encoding="utf-8"))
+            if "offen" not in d and d.get("n"):  # noch ohne Liste der geraden Abschnitte: gleich neu holen
+                return 0
             return dt.datetime.fromisoformat(d["stand"]).timestamp()
         except Exception:
             return 0
