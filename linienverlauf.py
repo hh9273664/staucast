@@ -33,7 +33,7 @@ PROFIL = {"Bus": "DEBUG_BUS_ROUTE", "Fähre": "DEBUG_FERRY_ROUTE", "Regionalzug"
 NACH = 75            # Sekunden je Lauf für das Nachformen
 NEU_VERSUCH = 7      # Tage, bis ein Abschnitt ohne gefundenen Weg wieder versucht wird
 MIN_GERADE = 300     # kürzere gerade Abschnitte fallen auf der Karte nicht auf
-WEG_VERSION = 3      # bei Änderungen an der Wegsuche erhöhen: alle Fehlversuche werden dann neu versucht
+WEG_VERSION = 4      # bei Änderungen an der Wegsuche erhöhen: alle Fehlversuche werden dann neu versucht
 UA = {"User-Agent": "staucast-verlauf/1.0 (+https://staucast.de)"}
 TZ = ZoneInfo("Europe/Berlin")
 BUDGET = 90          # Sekunden je Lauf
@@ -178,6 +178,47 @@ def bahnhoefe(p0, p1):
 ETAPPE = 17000       # Meter Luftlinie je Etappe, damit die Wegsuche auf Gleisen sicher ankommt
 
 
+def ueber_mitte(p0, p1, art, n=30):
+    """Langer Abschnitt ohne Bahnhof dazwischen (z. B. Neubaustrecke): einen Gleispunkt nahe der Mitte suchen.
+    Punkte auf der Mittelsenkrechten im Abstand von 250 m; die Wegsuche fängt nur Punkte bis 200 m neben einem Gleis.
+    Jede Strecke von p0 nach p1 kreuzt die Mittelsenkrechte irgendwo."""
+    k = 111320 * math.cos(math.radians(p0[0]))
+    mx, my = (p0[1] + p1[1]) / 2 * k, (p0[0] + p1[0]) / 2 * 111320
+    dx, dy = (p1[1] - p0[1]) * k, (p1[0] - p0[0]) * 111320
+    L = math.hypot(dx, dy)
+    nx, ny = -dy / L, dx / L
+    anfragen = 0
+    for off in sorted(range(-3000, 3001, 250), key=abs):
+        if anfragen >= n:
+            break
+        x = ((my + ny * off) / 111320, (mx + nx * off) / k)
+        try:
+            anfragen += 1
+            h1 = weg1(p0, x, art)
+            if not h1 or m(h1[-1], x) > 250:
+                continue
+            anfragen += 1
+            h2 = weg1(h1[-1], p1, art)
+        except Exception:
+            continue
+        if h2 and passt([p0] + h1 + h2 + [p1], art):
+            return h1 + h2
+    return None
+
+
+def rueckweg(d, key, p0, p1):
+    """Gegenrichtung schon nachgeformt? Auf demselben Gleis umgedreht übernehmen."""
+    a, b, art = key.split("|")
+    for c in d.get("v", {}).get(f"{b}|{a}|{art}", []):
+        if len(c) > 3:
+            g = decode(c[2])
+            if m(g[0], p1) < 300 and m(g[-1], p0) < 300:
+                g = [tuple(p0)] + g[::-1] + [tuple(p1)]
+                if passt(g, art):
+                    return g
+    return None
+
+
 def weg(p0, p1, art):
     """Weg von Halt zu Halt über die Wegsuche des eigenen Servers, None wenn keiner passt.
     Lange Bahnabschnitte (Express-Züge ohne Halt dazwischen) werden über Bahnhöfe dazwischen in Etappen gesucht."""
@@ -210,6 +251,8 @@ def weg(p0, p1, art):
                 g = None
             if cur == p1:
                 break
+        if not g and luft <= 2.4 * ETAPPE:
+            g = ueber_mitte(p0, p1, art)
     if not g:
         return None
     g = [p0] + g + [p1]
@@ -377,6 +420,16 @@ def nachformen(budget=NACH):
             continue
         d["nf"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         fertig, n = set(), 0
+        def uebernimm(k, q, g):
+            nonlocal ok, n
+            ok += 1
+            n += 1
+            e = [q[0], q[1], encode(simpl(g)), "w"]
+            liste = [c for c in d["v"].get(k, []) if m((q[0], q[1]), (c[0], c[1])) >= 30]
+            if k not in d["v"]:
+                d["treffer"] = d.get("treffer", 0) + 1
+            d["v"][k] = liste + [e]
+            fertig.add((k, tuple(q)))
         def eins(kq):
             k, q = kq
             if time.time() - t0 > budget:
@@ -398,16 +451,16 @@ def nachformen(budget=NACH):
                         print(s, k, "Wegsuche:", g)
                     continue
                 vers[k] = heute.isoformat()
-                if g is None:
-                    continue
-                ok += 1
-                n += 1
-                e = [q[0], q[1], encode(simpl(g)), "w"]
-                liste = [c for c in d["v"].get(k, []) if m((q[0], q[1]), (c[0], c[1])) >= 30]
-                if k not in d["v"]:
-                    d["treffer"] = d.get("treffer", 0) + 1
-                d["v"][k] = liste + [e]
-                fertig.add((k, tuple(q)))
+                if g is not None:
+                    uebernimm(k, q, g)
+        # Bahnen ohne gefundenen Weg: ist die Gegenrichtung nachgeformt, dasselbe Gleis umgedreht
+        # (nicht bei Bussen, die fahren in Gegenrichtung oft andere Straßen)
+        for k, qs in (d.get("offen") or {}).items():
+            for q in qs:
+                if not k.endswith("|Bus") and (k, tuple(q)) not in fertig:
+                    g = rueckweg(d, k, (q[0], q[1]), (q[2], q[3]))
+                    if g:
+                        uebernimm(k, q, g)
         for k in list(d.get("offen") or {}):
             d["offen"][k] = [q for q in d["offen"][k] if (k, tuple(q)) not in fertig]
             if not d["offen"][k]:
