@@ -28,7 +28,9 @@
 
     async function laden() {
       try {
-        const d = await (await fetch(URL)).json(), now = Date.now();
+        // fällt die Stadt aus, der Spiegel auf dem eigenen Server (server/hamburg.py)
+        const hol = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json() });
+        const d = await hol(URL).catch(() => hol('https://motis.staucast.de/daten/hamburg/polizei.json')), now = Date.now();
         liste = (d.features || []).filter(f => {
           const p = f.properties || {}, e = zeit(p.end), s = zeit(p.start);
           if (e && e < now) return false;                       // abgelaufen

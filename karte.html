@@ -209,6 +209,9 @@ const TR='https://motis.staucast.de/api/v1';
 // Leihfahrzeuge ausgeblendet, bis Quellen mit kommerziell nutzbarer Lizenz geklärt sind (Transitous erlaubt das nicht)
 const TRR=null;
 const VL='https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items';
+// Spiegel der Hamburger Daten auf dem eigenen Server (server/hamburg.py), falls die Stadt nicht antwortet
+const HH_SP='https://motis.staucast.de/daten/hamburg/';
+let spP=null,spT=0;const spiegelLage=()=>{if(!spP||Date.now()-spT>120e3){spT=Date.now();spP=fetch(HH_SP+'verkehrslage.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{if(Date.now()-Date.parse(d.stand)>15*60e3)throw new Error('veraltet');return d});spP.catch(()=>{spT=0})}return spP};
 // Verkehrslage anderer Städte aus deren offenen Daten, gesammelt vom eigenen Server (alle 5 Minuten)
 const SV_URL=location.hostname==='localhost'?'data/hm-test/stadtverkehr.json':'https://motis.staucast.de/daten/stadtverkehr.json';
 const SB_URL=location.hostname==='localhost'?'data/hm-test/stadtbaustellen.json':'https://motis.staucast.de/daten/stadtbaustellen.json';
@@ -274,7 +277,11 @@ async function loadTraffic(){
  const hh=b.intersects(L.latLngBounds([53.39,9.73],[53.74,10.33]));
  const [hr,svr]=await Promise.allSettled([hh?fetch(`${VL}?f=json&limit=10000&bbox=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}):Promise.resolve({features:[]}),staucastStadtverkehr()]);
  traffic=[];typ=null;
+ let sp=null;if(hr.status!=='fulfilled')sp=await spiegelLage().catch(()=>null);
  if(hr.status==='fulfilled')traffic=hr.value.features||[];
+ else if(sp){
+  // Spiegel: ganz Hamburg, nur was im Ausschnitt liegt
+  for(const[,z,,g]of sp.a)if(g.some(l=>l.some(p=>b.contains(p))))traffic.push({properties:{zustandsklasse:z,zeitstempel:sp.zeit||sp.stand},geometry:{type:'MultiLineString',coordinates:g.map(l=>l.map(p=>[p[1],p[0]]))}})}
  else{
   status('Verkehrslage der Stadt Hamburg nicht erreichbar ('+hr.reason?.message+')',true);
   const d=await typisch(),z=d&&typZelle(d);
@@ -346,8 +353,8 @@ map.on('moveend',()=>{if($('sbOn').checked)sbZeichnen()});
 async function loadParking(){
  if(!$('parkOn').checked)return;
  try{
-  const r=await fetch('https://api.hamburg.de/datasets/v1/parkhaeuser/collections/parkhaeuser/items?f=json&limit=1000');if(!r.ok)throw new Error(r.status);
-  const d=await r.json();parkLayer.clearLayers();let n=0,free=0;const now=Date.now();
+  const hol=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+  const d=await hol('https://api.hamburg.de/datasets/v1/parkhaeuser/collections/parkhaeuser/items?f=json&limit=1000').catch(()=>hol(HH_SP+'parkhaeuser.json'));parkLayer.clearLayers();let n=0,free=0;const now=Date.now();
   for(const f of d.features){const p=f.properties,c=f.geometry?.coordinates;if(!c)continue;
    const m=/(\d+)\.(\d+)\.(\d+), (\d+):(\d+)/.exec(p.received||''),t=m?new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]).getTime():null,fresh=t&&now-t<20*60e3;
    const has=p.frei!=null&&p.gesamt,occ=has?100-p.frei/p.gesamt*100:null;

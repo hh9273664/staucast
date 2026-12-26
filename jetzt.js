@@ -124,7 +124,15 @@ window.HHJetzt = function (el, o) {
     }
     const get = async k => { const r = await fetch(`${VL}?f=json&limit=1&skipGeometry=true${k ? '&zustandsklasse=' + encodeURIComponent(k) : ''}`); if (!r.ok) throw new Error(r.status); return r.json() };
     // Gesamtzahl mitzählen: die Stadt liefert Abschnitte teils doppelt, daher Anteile statt Stückzahlen
-    const [all, di, za, ge] = await Promise.all(['', 'dicht', 'zäh', 'gestaut'].map(get));
+    let all, di, za, ge;
+    try { [all, di, za, ge] = await Promise.all(['', 'dicht', 'zäh', 'gestaut'].map(get)) }
+    catch (e) {
+      // Stadt antwortet nicht: Zählung vom Spiegel auf dem eigenen Server (server/hamburg.py), höchstens 15 min alt
+      const r = await fetch('https://motis.staucast.de/daten/hamburg/verkehrslage-zahlen.json', { cache: 'no-store' }); if (!r.ok) throw e;
+      const z = await r.json(); if (!z.n || Date.now() - Date.parse(z.stand) > 15 * 60e3) throw e;
+      const c = z.c || {}, h = (c['zäh'] || 0) + (c.gestaut || 0);
+      return { share: ((c.dicht || 0) + h) / z.n, heavy: h / z.n, t: new Date(z.zeit || z.stand) };
+    }
     const ts = di.features?.[0]?.properties?.zeitstempel, n = all.numberMatched || 0;
     if (!n) throw new Error('leer');
     return { share: ((di.numberMatched || 0) + (za.numberMatched || 0) + (ge.numberMatched || 0)) / n, heavy: ((za.numberMatched || 0) + (ge.numberMatched || 0)) / n, t: ts ? new Date(ts) : null };

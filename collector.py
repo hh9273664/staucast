@@ -24,6 +24,8 @@ TR = "https://motis.staucast.de/api/v1/map/trips"
 WX = "https://api.brightsky.dev/current_weather?lat=53.55&lon=9.99"
 PK = "https://api.hamburg.de/datasets/v1/parkhaeuser/collections/parkhaeuser/items?f=json&limit=1000"
 BBOX = (53.39, 9.73, 53.74, 10.33)  # Süd, West, Nord, Ost (Hamburg)
+# Spiegel der Stadt-Daten auf dem eigenen Server (server/hamburg.py), falls api.hamburg.de nicht antwortet
+SPIEGEL = "https://motis.staucast.de/daten/hamburg/"
 CLS = {"dicht": 2, "zäh": 3, "zaeh": 3, "gestaut": 4}
 INTERVAL = 300        # Sekunden zwischen Runden
 BUS_WINDOW = 60       # Sekunden Zeitfenster pro Bus-Abfrage (Stichprobe, schont Transitous)
@@ -111,15 +113,32 @@ parks = load_json("parking.json", {})
 pairs = load_json("pairs.json", {})
 
 
+def spiegel_lage(now):
+    """Verkehrslage vom eigenen Server (kompakt), in dieselbe Form wie die Antwort der Stadt gebracht."""
+    d = get(SPIEGEL + "verkehrslage.json", timeout=60)
+    alter = (now - dt.datetime.fromisoformat(d["stand"].replace("Z", "+00:00"))).total_seconds()
+    if alter > 900:
+        raise RuntimeError(f"Spiegel veraltet ({round(alter / 60)} min)")
+    return [{"id": i, "properties": {"zustandsklasse": z, "zeitstempel": d.get("zeit"), "strassenklasse": k},
+             "geometry": {"type": "MultiLineString", "coordinates": [[[q[1], q[0]] for q in ln] for ln in g]}}
+            for i, z, k, g in d["a"]]
+
+
 def collect_traffic(now):
-    feats, off = [], 0
-    while True:
-        d = get(f"{VL}?f=json&limit=10000&offset={off}")
-        fs = d.get("features", [])
-        feats += fs
-        off += len(fs)
-        if not fs or off >= d.get("numberMatched", 0):
-            break
+    feats, off, via = [], 0, ""
+    try:
+        while True:
+            d = get(f"{VL}?f=json&limit=10000&offset={off}")
+            fs = d.get("features", [])
+            feats += fs
+            off += len(fs)
+            if not fs or off >= d.get("numberMatched", 0):
+                break
+    except Exception as x:
+        try:
+            feats, via = spiegel_lage(now), " über eigenen Server"
+        except Exception as y:
+            raise RuntimeError(f"Stadt: {x}; Spiegel: {y}")
     new_geo = False
     jam, ts = {}, None
     # Anteil je Zustand über alle gelieferten Datensätze (die Stadt liefert Abschnitte teils doppelt, mit zwei
@@ -144,7 +163,7 @@ def collect_traffic(now):
     if new_geo:
         save_json("segments.json", segments)
     append(f"traffic-{now:%Y-%m-%d}.jsonl", {"t": iso(now), "src": ts, "n": len(feats), "c": raw, "jam": jam})
-    return len(feats), len(jam)
+    return f"({len(feats)}, {len(jam)}){via}"
 
 
 def collect_bus(now):
@@ -208,7 +227,13 @@ def collect_weather(now):
 def collect_parking(now):
     from zoneinfo import ZoneInfo
     tz = ZoneInfo("Europe/Berlin")
-    d = get(PK)
+    try:
+        d = get(PK)
+    except Exception as x:
+        try:  # veraltete Meldungen fallen unten ohnehin heraus (Zeitstempel der Stadt)
+            d = get(SPIEGEL + "parkhaeuser.json", timeout=60)
+        except Exception as y:
+            raise RuntimeError(f"Stadt: {x}; Spiegel: {y}")
     rec, new = {}, False
     for f in d.get("features", []):
         p, pid = f.get("properties", {}), str(f.get("id"))
@@ -243,8 +268,12 @@ def collect_roadworks(now):
     if os.path.exists(os.path.join(DATA, name)):
         return "heute schon gesichert"
     items, source = [], "Stadt Hamburg"
-    try:  # die Stadt-API ist zeitweise unvollständig oder hängt
-        for f in get(RW_CITY, timeout=30).get("features", []):
+    try:  # die Stadt-API ist zeitweise unvollständig oder hängt, dann der Spiegel auf dem eigenen Server
+        try:
+            fs = get(RW_CITY, timeout=30).get("features", [])
+        except Exception:
+            fs = get(SPIEGEL + "baustellen.json", timeout=30).get("features", [])
+        for f in fs:
             g, pr = f.get("geometry") or {}, f.get("properties", {})
             if g.get("type") != "Point":
                 continue
